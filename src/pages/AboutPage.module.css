@@ -1,0 +1,202 @@
+.section {
+  padding: var(--space-6) 0 var(--space-8);
+}
+
+.header {
+  margin-bottom: var(--space-4);
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  max-width: 980px;
+  margin-bottom: var(--space-6);
+}
+
+.statement {
+  min-width: 0;
+  max-width: 700px;
+}
+
+.quote {
+  margin: 0 0 var(--space-4);
+  font-size: clamp(21px, 5.5vw, 34px);
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.role {
+  font-size: var(--text-caption);
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.byline strong {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.portrait {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  object-fit: cover;
+  justify-self: center;
+}
+
+.bio {
+  max-width: 820px;
+  margin-bottom: var(--space-8);
+}
+
+.bio p {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.socials {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  max-width: 1080px;
+}
+
+.socialCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background-color: var(--color-panel);
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.socialCard:hover {
+  transform: translateY(-2px);
+}
+
+.socialIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+}
+
+.socialIcon svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.socialText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.socialText strong {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--color-text);
+}
+
+.socialText small {
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+
+.socialArrow {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 17px;
+}
+
+.portfolio .socialIcon {
+  background-color: rgba(233, 196, 106, 0.15);
+  color: var(--color-amber);
+}
+
+.portfolio:hover {
+  border-color: var(--color-amber);
+}
+
+.linkedin .socialIcon {
+  background-color: rgba(10, 102, 194, 0.16);
+  color: #4f9cf9;
+}
+
+.linkedin:hover {
+  border-color: #0a66c2;
+}
+
+.instagram .socialIcon {
+  background: linear-gradient(135deg, rgba(245, 80, 120, 0.22), rgba(153, 72, 190, 0.22), rgba(245, 160, 70, 0.22));
+  color: #e66a91;
+}
+
+.instagram:hover {
+  border-color: #d9468d;
+}
+
+@media (min-width: 460px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr) 168px;
+    gap: var(--space-5);
+  }
+
+  .portrait {
+    justify-self: end;
+  }
+}
+
+@media (min-width: 621px) {
+  .section {
+    padding: var(--space-10) 0 var(--space-12);
+  }
+
+  .intro {
+    grid-template-columns: minmax(0, 1fr) 252px;
+    gap: var(--space-8);
+    margin-bottom: var(--space-8);
+  }
+
+  .portrait {
+    width: 252px;
+    height: 252px;
+  }
+
+  .bio p {
+    font-size: 16px;
+  }
+
+  .socials {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}

@@ -1,0 +1,75 @@
+import { NavLink, useLocation } from 'react-router-dom';
+import { MOBILE_BOTTOM_NAV_ITEMS, type NavDestination } from '../../data/navigation';
+import styles from './MobileBottomNav.module.css';
+
+function BottomNavIcon({ id }: { id: NavDestination['id'] }) {
+  if (id === 'home') {
+    return (
+      <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="4" width="7" height="7" rx="1.5" />
+        <rect x="13" y="4" width="7" height="7" rx="1.5" />
+        <rect x="4" y="13" width="7" height="7" rx="1.5" />
+        <rect x="13" y="13" width="7" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+
+  if (id === 'consulting') {
+    return (
+      <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 5.5h16v11H4z" />
+        <path d="M8 20h8M12 16.5V20M8 9h8M8 12.5h5" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 6.5C7 5 9.8 5.2 12 7v11.5c-2.2-1.8-5-2-8-0.5z" />
+      <path d="M20 6.5C17 5 14.2 5.2 12 7v11.5c2.2-1.8 5-2 8-0.5z" />
+    </svg>
+  );
+}
+
+export function MobileBottomNav() {
+  const { pathname } = useLocation();
+  const isConsultingActive = pathname === '/consulting' || pathname === '/booking/success';
+
+  return (
+    <nav className={styles.bottomNav} aria-label="Mobile navigation">
+      {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
+        if (item.id === 'consulting') {
+          return (
+            <NavLink
+              key={item.id}
+              to={item.to}
+              className={({ isActive }) =>
+                [styles.item, isActive || isConsultingActive ? styles.active : '']
+                  .filter(Boolean)
+                  .join(' ')
+              }
+              aria-current={isConsultingActive ? 'page' : undefined}
+            >
+              <BottomNavIcon id={item.id} />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        }
+
+        return (
+          <NavLink
+            key={item.id}
+            to={item.to}
+            end={item.to === '/'}
+            className={({ isActive }) =>
+              [styles.item, isActive ? styles.active : ''].filter(Boolean).join(' ')
+            }
+          >
+            <BottomNavIcon id={item.id} />
+            <span>{item.label}</span>
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+}

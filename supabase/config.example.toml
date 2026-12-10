@@ -1,0 +1,25 @@
+# Build From BASE — Supabase CLI Config Template
+# Rename/adapt to `supabase/config.toml` via `supabase init` once your project is created.
+# Public endpoints and payment webhooks set verify_jwt = false and enforce custom HMAC/rate-limit/Zod checks.
+# Admin endpoints verify founder JWT + public.admin_users membership inside the function handler.
+
+[functions.get-availability]
+verify_jwt = false
+
+[functions.create-booking]
+verify_jwt = false
+
+[functions.get-booking-confirmation]
+verify_jwt = false
+
+[functions.verify-payment]
+verify_jwt = false
+
+[functions.payment-webhook]
+verify_jwt = false
+
+[functions.admin-bookings]
+verify_jwt = false
+
+[functions.admin-availability]
+verify_jwt = false

@@ -1,0 +1,18 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment & secret files (never commit real keys)
+.env
+.env.local
+.env.*.local
+supabase/.env
+supabase/.env.local
+
+# Logs & OS files
+logs/
+*.log
+.DS_Store
+Thumbs.db

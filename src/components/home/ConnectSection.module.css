@@ -1,0 +1,51 @@
+.connect {
+  max-width: 720px;
+  margin-inline: auto;
+  padding: var(--space-8) 0 var(--space-6);
+  text-align: center;
+}
+
+.heading {
+  font-size: clamp(28px, 6.5vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+  margin: 0 0 var(--space-4);
+}
+
+.intro {
+  font-size: var(--text-body);
+  line-height: 1.65;
+  color: var(--color-muted);
+  margin: 0 auto var(--space-3);
+}
+
+.emailLine {
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.emailLink {
+  display: inline-block;
+  padding: 6px 2px;
+  color: var(--color-brand);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.emailLink:hover {
+  color: #ff4d61;
+}
+
+@media (min-width: 621px) {
+  .connect {
+    padding: var(--space-12) 0 var(--space-10);
+  }
+
+  .intro {
+    font-size: var(--text-body-large);
+  }
+}

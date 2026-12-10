@@ -1,0 +1,141 @@
+.process {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.step {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+}
+
+.visual {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  z-index: 2;
+  left: -4px;
+  top: -3px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background-color: var(--color-brand);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-caption);
+  font-weight: 800;
+}
+
+.iconTile {
+  position: relative;
+  z-index: 1;
+  width: 54px;
+  height: 54px;
+  border: 1px solid #4b4b50;
+  border-radius: 15px;
+  background-color: #111111;
+  display: grid;
+  place-items: center;
+  margin-left: 10px;
+}
+
+.iconTile svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.title {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.description {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted);
+  margin: 0;
+}
+
+@media (min-width: 621px) {
+  .process {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-5);
+  }
+
+  .step {
+    display: block;
+  }
+
+  .step:not(:nth-child(3n))::after {
+    content: '';
+    position: absolute;
+    top: 26px;
+    left: 70px;
+    right: calc(-1 * var(--space-5));
+    height: 1px;
+    background-color: #454549;
+    z-index: 0;
+  }
+
+  .visual {
+    margin-bottom: var(--space-4);
+  }
+
+  .title {
+    font-size: 19px;
+    margin-bottom: 7px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .process {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 26px;
+    left: 70px;
+    right: -18px;
+    height: 1px;
+    background-color: #454549;
+    z-index: 0;
+  }
+
+  .step:last-child::after {
+    display: none;
+  }
+
+  .title {
+    font-size: clamp(16px, 1.35vw, 19px);
+  }
+}

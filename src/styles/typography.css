@@ -1,0 +1,53 @@
+.eyebrow {
+  font-size: var(--text-eyebrow);
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-highlight);
+  font-weight: 800;
+}
+
+.page-title {
+  font-size: var(--text-h1);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  margin-bottom: var(--space-4);
+  color: var(--color-text);
+}
+
+.section-title {
+  font-size: var(--text-h2);
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  margin-bottom: 0;
+  color: var(--color-text);
+}
+
+.card-title {
+  font-size: var(--text-h3);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 750;
+  margin-bottom: var(--space-2);
+  color: var(--color-text);
+}
+
+.lead {
+  font-size: var(--text-body-large);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+  max-width: 65ch;
+  margin-bottom: 0;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.caption {
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--color-muted);
+}

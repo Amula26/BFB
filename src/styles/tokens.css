@@ -1,0 +1,80 @@
+:root {
+  color-scheme: dark;
+
+  /* Brand and surfaces */
+  --color-bg: #0F0F10;
+  --color-surface: #212121;
+  --color-surface-2: #262626;
+  --color-panel: #171719;
+  --color-card-bg: linear-gradient(145deg, #1b1b1e, #141416);
+  --color-input-bg: #111113;
+
+  --color-text: #F1F1F1;
+  --color-text-secondary: #bcbabe;
+  --color-muted: #AAAAAA;
+  --color-line: #303030;
+  --color-line-strong: #3a3a3e;
+
+  --color-brand: #E6122A;
+  --color-brand-hover: #C90F25;
+  --color-brand-soft: rgba(230, 18, 42, 0.14);
+  --color-highlight: #E6122A;
+  --color-amber: #E9C46A;
+  --color-amber-soft: rgba(233, 196, 106, 0.07);
+  --color-amber-border: rgba(233, 196, 106, 0.25);
+  --color-success: #75D6A5;
+  --color-success-bg: #153323;
+  --color-focus: rgba(255, 83, 104, 0.35);
+
+  /* Typography */
+  --font-family-base: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-eyebrow: 11px;
+  --text-caption: 12px;
+  --text-label: 14px;
+  --text-body: 15px;
+  --text-body-large: 16px;
+  --text-h3: 18px;
+  --text-h2: 22px;
+  --text-h1: 29px;
+  --text-display: 32px;
+
+  /* Spacing (4px base, 8px rhythm) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Shape and layout */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --content-max: 1120px;
+  --page-gutter: 16px;
+  --header-height: 76px;
+  --bottom-nav-height: 64px;
+
+  /* Interaction */
+  --focus-ring: 0 0 0 3px var(--color-focus);
+  --touch-target: 48px;
+  --transition-fast: 180ms ease;
+}
+
+@media (min-width: 621px) {
+  :root {
+    --page-gutter: 24px;
+    --header-height: 72px;
+    --text-body: 15px;
+    --text-body-large: 18px;
+    --text-h3: 20px;
+    --text-h2: clamp(28px, 3.2vw, 36px);
+    --text-h1: clamp(36px, 4.6vw, 52px);
+    --text-display: clamp(42px, 4.3vw, 60px);
+  }
+}
