@@ -2,16 +2,16 @@
   border-bottom: 1px solid #343438;
   padding: var(--space-4) var(--space-1);
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
   align-items: start;
 }
 
 .number {
   color: #8b8b93;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   padding-top: 2px;
 }
 
@@ -19,19 +19,19 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .eyebrow {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
 
 .title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.35;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -41,30 +41,59 @@
 .summary {
   margin: 0;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.48;
   color: var(--color-muted);
 }
 
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 4px;
+  justify-content: flex-end;
+  gap: 5px;
+  justify-self: end;
+  align-self: start;
+  padding-top: 2px;
   color: #ff6b7a;
-  font-size: var(--text-caption);
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .status svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: var(--color-brand);
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  flex: 0 0 15px;
+  flex: 0 0 14px;
+}
+
+@media (min-width: 360px) {
+  .row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+
+  .number {
+    font-size: 20px;
+  }
+
+  .title {
+    font-size: 16px;
+  }
+
+  .status {
+    font-size: var(--text-caption);
+    gap: 6px;
+  }
+
+  .status svg {
+    width: 15px;
+    height: 15px;
+    flex-basis: 15px;
+  }
 }
 
 @media (min-width: 621px) {
@@ -80,6 +109,10 @@
     padding-top: 0;
   }
 
+  .eyebrow {
+    font-size: 11px;
+  }
+
   .title {
     font-size: 19px;
   }
@@ -89,8 +122,10 @@
   }
 
   .status {
-    margin-top: 0;
+    align-self: center;
+    padding-top: 0;
     font-size: 13px;
+    gap: 7px;
   }
 
   .status svg {

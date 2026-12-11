@@ -51,6 +51,6 @@ All visual constants live in one `:root` declaration (no competing overrides or 
 - **Layout (`src/components/layout/`)**: `Header`, `DesktopNav`, `MobileBottomNav`, `SocialLinks`, `Footer`
 - **UI Primitives (`src/components/ui/`)**: `Button` (`primary | secondary | quiet`, link or button), `StatusPill`, `FormField`, `Stepper` (`current | completed | upcoming`)
 - **Domain Components**:
-  - `HeroSection`, `ProductCard` (vertical composition: artwork → title → description → status), `SixDFramework`, `ConnectSection`
+  - `HeroSection`, `ProductCard` (horizontal layout approved by product owner: icon on left, title → description → status on right), `SixDFramework`, `ConnectSection`
   - `BookingFlow`, `BookingSummary`, `TimeSlotSelector`
   - `CourseMetaPills`, `LessonCard` (non-interactive locked row state)

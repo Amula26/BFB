@@ -52,7 +52,7 @@ function StageIcon({ id }: { id: ProcessStage['id'] }) {
 export function SixDFramework() {
   return (
     <section className="section" aria-labelledby="work-heading">
-      <div className="section-head">
+      <div className={styles.sectionHead}>
         <h2 id="work-heading" className="section-title">
           How I Work - The 6D framework
         </h2>

@@ -1,3 +1,13 @@
+.sectionHead {
+  margin-bottom: var(--space-6);
+}
+
+@media (min-width: 621px) {
+  .sectionHead {
+    margin-bottom: var(--space-10);
+  }
+}
+
 .process {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -84,7 +94,17 @@
 }
 
 @media (min-width: 621px) {
-  .process {
+  .sectionHead {
+  margin-bottom: var(--space-6);
+}
+
+@media (min-width: 621px) {
+  .sectionHead {
+    margin-bottom: var(--space-10);
+  }
+}
+
+.process {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-8) var(--space-5);
   }
@@ -115,7 +135,17 @@
 }
 
 @media (min-width: 1024px) {
-  .process {
+  .sectionHead {
+  margin-bottom: var(--space-6);
+}
+
+@media (min-width: 621px) {
+  .sectionHead {
+    margin-bottom: var(--space-10);
+  }
+}
+
+.process {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 18px;
   }

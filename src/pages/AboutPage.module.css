@@ -8,8 +8,8 @@
 
 .intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: var(--space-3);
   align-items: center;
   max-width: 980px;
   margin-bottom: var(--space-6);
@@ -21,9 +21,9 @@
 }
 
 .quote {
-  margin: 0 0 var(--space-4);
-  font-size: clamp(21px, 5.5vw, 34px);
-  line-height: 1.22;
+  margin: 0 0 var(--space-3);
+  font-size: clamp(18px, 5vw, 26px);
+  line-height: 1.24;
   letter-spacing: -0.03em;
   font-weight: 800;
   color: var(--color-text);
@@ -33,15 +33,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   margin: 0;
-  font-size: var(--text-label);
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.45;
   color: var(--color-muted);
 }
 
 .role {
-  font-size: var(--text-caption);
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.08em;
 }
@@ -52,11 +52,11 @@
 }
 
 .portrait {
-  width: 168px;
-  height: 168px;
+  width: 104px;
+  height: 104px;
   border-radius: 50%;
   object-fit: cover;
-  justify-self: center;
+  justify-self: end;
 }
 
 .bio {
@@ -164,14 +164,36 @@
   border-color: #d9468d;
 }
 
-@media (min-width: 460px) {
+@media (min-width: 360px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr) 132px;
+    gap: var(--space-4);
+  }
+
+  .portrait {
+    width: 132px;
+    height: 132px;
+  }
+}
+
+@media (min-width: 480px) {
   .intro {
     grid-template-columns: minmax(0, 1fr) 168px;
     gap: var(--space-5);
   }
 
   .portrait {
-    justify-self: end;
+    width: 168px;
+    height: 168px;
+  }
+
+  .byline {
+    font-size: var(--text-label);
+    gap: var(--space-2);
+  }
+
+  .role {
+    font-size: var(--text-caption);
   }
 }
 
@@ -184,6 +206,11 @@
     grid-template-columns: minmax(0, 1fr) 252px;
     gap: var(--space-8);
     margin-bottom: var(--space-8);
+  }
+
+  .quote {
+    font-size: clamp(25px, 3vw, 34px);
+    margin-bottom: var(--space-4);
   }
 
   .portrait {

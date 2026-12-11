@@ -4,6 +4,7 @@ import { ProductCard } from '../components/home/ProductCard';
 import productGridStyles from '../components/home/ProductCard.module.css';
 import { SixDFramework } from '../components/home/SixDFramework';
 import { UPCOMING_PRODUCTS } from '../data/products';
+import styles from './HomePage.module.css';
 
 export function HomePage() {
   return (
@@ -11,7 +12,7 @@ export function HomePage() {
       <HeroSection />
 
       <section className="section" id="our-products" aria-labelledby="products-heading">
-        <div className="section-head">
+        <div className={styles.sectionHead}>
           <h2 id="products-heading" className="section-title">
             Upcoming Apps
           </h2>
