@@ -38,7 +38,7 @@
   }
 }
 
-@media (min-width: 621px) {
+@media (min-width: 768px) {
   .socials {
     gap: var(--space-3);
   }

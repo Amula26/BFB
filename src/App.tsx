@@ -31,27 +31,29 @@ function RouteScrollAndTitleManager() {
 
 function AppShell() {
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
+    <>
+      <div className="app-shell">
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
 
-      <Header />
+        <Header />
 
-      <main id="main" className="container main-content" tabIndex={-1}>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/consulting" element={<ConsultingPage />} />
-          <Route path="/booking/success" element={<BookingSuccessPage />} />
-          <Route path="/courses" element={<CoursesPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
+        <main id="main" className="container main-content" tabIndex={-1}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/consulting" element={<ConsultingPage />} />
+            <Route path="/booking/success" element={<BookingSuccessPage />} />
+            <Route path="/courses" element={<CoursesPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
 
-      <Footer />
+        <Footer />
+      </div>
       <MobileBottomNav />
-    </div>
+    </>
   );
 }
 

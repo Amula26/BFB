@@ -23,10 +23,19 @@ function BottomNavIcon({ id }: { id: NavDestination['id'] }) {
     );
   }
 
+  if (id === 'courses') {
+    return (
+      <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6.5C7 5 9.8 5.2 12 7v11.5c-2.2-1.8-5-2-8-0.5z" />
+        <path d="M20 6.5C17 5 14.2 5.2 12 7v11.5c2.2-1.8 5-2 8-0.5z" />
+      </svg>
+    );
+  }
+
   return (
     <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 6.5C7 5 9.8 5.2 12 7v11.5c-2.2-1.8-5-2-8-0.5z" />
-      <path d="M20 6.5C17 5 14.2 5.2 12 7v11.5c2.2-1.8 5-2 8-0.5z" />
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4.5 20c.8-3.5 3.3-5.3 7.5-5.3s6.7 1.8 7.5 5.3" />
     </svg>
   );
 }

@@ -23,6 +23,7 @@ export const MOBILE_BOTTOM_NAV_ITEMS: NavDestination[] = [
   { id: 'home', label: 'Our Products', to: '/' },
   { id: 'consulting', label: 'Consulting', to: '/consulting' },
   { id: 'courses', label: 'Free Course', to: '/courses' },
+  { id: 'about', label: 'About Me', to: '/about' },
 ];
 
 export const SOCIAL_LINKS: SocialLink[] = [

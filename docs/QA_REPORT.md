@@ -26,7 +26,7 @@ Every page (`/`, `/consulting`, `/courses`, `/about`) was loaded in headless Chr
 | `1440 × 900` | Wide desktop | None (`scrollWidth: 1425`) | 0 | None | Centered `1120px` max | Pass |
 
 - **Runtime / Console / Network Errors:** `0` across all 48 checks and interactive flows.
-- **Mobile Bottom Navigation (`<= 620px`):** `52px` tall × `96px` wide at `320px` (`109px` wide at `360px`), active route highlighted via `aria-current="page"`, safe-area bottom padding applied (`env(safe-area-inset-bottom)`), footer sits cleanly above the fixed bar.
+- **Mobile Bottom Navigation (`<= 767px`):** `4`-item navigation bar (`Our Products`, `Consulting`, `Free Course`, `About Me`) anchored cleanly at `bottom: 0` across `320px`–`767px` (`54px` touch target height per item, `73px` wide at `320px` and `83px` wide at `360px`, zero label overflow) with solid `#111113` background, `aria-current="page"` active state, and safe-area bottom padding (`env(safe-area-inset-bottom)`); switches cleanly to inline desktop navigation at `768px+`.
 - **Header Social Links:** `42×42px`–`44×44px` on mobile, `38×38px` on desktop, opening YouTube and Instagram in new tabs with `rel="noopener noreferrer"`.
 
 ---

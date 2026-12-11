@@ -2,12 +2,12 @@
   display: none;
 }
 
-@media (min-width: 621px) {
+@media (min-width: 768px) {
   .nav {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 18px;
+    gap: 20px;
   }
 }
 

@@ -39,10 +39,10 @@ All visual constants live in one `:root` declaration (no competing overrides or 
 - **Base rhythm**: `4px` unit (`--space-1` through `--space-16`).
 - **Mobile-first container**: `--page-gutter: 16px` (`<= 620px`) → `24px` (`>= 621px`), max width `1120px`.
 - **Breakpoints (`min-width`)**:
-  - Base (`0px+`): Mobile portrait (`320px–620px`), compact header + fixed bottom nav, single-column grids.
+  - Base (`0px+`): Mobile layout (`320px–767px`), compact header + fixed solid bottom nav, single-column grids up to `620px`.
   - `380px+` / `460px+`: Proportionate header logo & About Me intro row adjustments.
-  - `621px+`: Tablet & compact desktop (3-column header grid, inline desktop nav, 2-column product grid, 3-column 6D grid).
-  - `768px+`: 2-column consulting booking layout.
+  - `621px+`: Multi-column product (`2`-col) and 6D (`3`-col) grids and desktop typography scale.
+  - `768px+`: Tablet & desktop navigation transition (3-column header grid, inline desktop nav, 2-column consulting booking layout, bottom nav hidden).
   - `960px+` / `1024px+`: 3-column product grid & 6-column horizontal 6D framework.
 - **Touch targets & safe areas**: `--touch-target: 48px` on buttons, inputs, time slots, and mobile bottom nav; `env(safe-area-inset-bottom)` respected on bottom navigation and body bottom padding.
 

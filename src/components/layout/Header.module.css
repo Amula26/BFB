@@ -47,7 +47,7 @@
   }
 }
 
-@media (min-width: 621px) {
+@media (min-width: 768px) {
   .inner {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
