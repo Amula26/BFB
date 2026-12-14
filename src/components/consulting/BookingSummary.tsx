@@ -1,5 +1,6 @@
-import { CONSULTING_SESSION_META } from '../../data/consulting';
 import { formatBookingDate } from '../../services/bookingService';
+import { useBooking } from '../../state/BookingContext';
+import { useSiteShell } from '../../state/SiteContentContext';
 import styles from './BookingSummary.module.css';
 
 interface BookingSummaryProps {
@@ -8,34 +9,40 @@ interface BookingSummaryProps {
 }
 
 export function BookingSummary({ date, time }: BookingSummaryProps) {
+  const { settings } = useSiteShell();
+  const { availability } = useBooking();
+
+  const meta = availability?.sessionMeta;
+  const copy = settings.uiCopy;
+
   return (
     <aside className={styles.card} aria-label="Consultation summary">
-      <h3 className={styles.title}>{CONSULTING_SESSION_META.title}</h3>
-      <p className={styles.subtitle}>{CONSULTING_SESSION_META.subtitle}</p>
+      <h3 className={styles.title}>{meta?.title ?? ''}</h3>
+      <p className={styles.subtitle}>{settings.consultingSummarySubtitle}</p>
 
       <div className={styles.lines}>
         <div className={styles.line}>
-          <span>Date</span>
+          <span>{copy.summaryDateLabel}</span>
           <strong>{formatBookingDate(date)}</strong>
         </div>
         <div className={styles.line}>
-          <span>Time</span>
-          <strong>{time || 'Not selected'}</strong>
+          <span>{copy.summaryTimeLabel}</span>
+          <strong>{time || copy.summaryTimeEmpty}</strong>
         </div>
         <div className={styles.line}>
-          <span>Format</span>
-          <strong>{CONSULTING_SESSION_META.format}</strong>
+          <span>{copy.summaryFormatLabel}</span>
+          <strong>{meta?.format ?? '—'}</strong>
         </div>
         <div className={styles.line}>
-          <span>Fee</span>
+          <span>{copy.summaryFeeLabel}</span>
           <strong>
-            {CONSULTING_SESSION_META.feeDisplay}{' '}
-            <small className="muted">{CONSULTING_SESSION_META.feeNote}</small>
+            {meta?.feeDisplay ?? '—'}{' '}
+            <small className="muted">{settings.consultingSummaryFeeNote}</small>
           </strong>
         </div>
       </div>
 
-      <p className={styles.note}>{CONSULTING_SESSION_META.disclaimer}</p>
+      <p className={styles.note}>{settings.consultingSummaryDisclaimer}</p>
     </aside>
   );
 }

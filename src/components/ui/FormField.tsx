@@ -5,6 +5,7 @@ interface FormFieldProps {
   id: string;
   label: string;
   optional?: boolean;
+  optionalTag?: string;
   helpText?: string;
   error?: string;
   children: (controlProps: {
@@ -20,6 +21,7 @@ export function FormField({
   id,
   label,
   optional = false,
+  optionalTag = '(optional)',
   helpText,
   error,
   children,
@@ -33,7 +35,7 @@ export function FormField({
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
         {label}
-        {optional ? <span className={styles.optionalTag}> (optional)</span> : null}
+        {optional ? <span className={styles.optionalTag}> {optionalTag}</span> : null}
       </label>
       {children({
         id,

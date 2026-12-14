@@ -1,17 +1,19 @@
-import { CONTACT_INFO } from '../../data/products';
+import { useSiteShell } from '../../state/SiteContentContext';
 import styles from './ConnectSection.module.css';
 
 export function ConnectSection() {
+  const { settings } = useSiteShell();
+
   return (
     <section className={styles.connect} aria-labelledby="connect-heading">
       <h2 id="connect-heading" className={styles.heading}>
-        {CONTACT_INFO.heading}
+        {settings.connectHeading}
       </h2>
-      <p className={styles.intro}>{CONTACT_INFO.intro}</p>
+      <p className={styles.intro}>{settings.connectIntro}</p>
       <p className={styles.emailLine}>
-        Email me at{' '}
-        <a className={styles.emailLink} href={`mailto:${CONTACT_INFO.email}`}>
-          {CONTACT_INFO.email}
+        {settings.connectEmailPrefix}{' '}
+        <a className={styles.emailLink} href={`mailto:${settings.connectEmail}`}>
+          {settings.connectEmail}
         </a>
       </p>
     </section>

@@ -1,15 +1,17 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BOOKING_STEPS, CONSULTING_TOPICS } from '../../data/consulting';
+import { EdgeFunctionError } from '../../lib/supabaseClient';
 import {
-  getAvailableDateBounds,
   validateBookingDetails,
+  type AvailabilitySlot,
   type BookingDetailsErrors,
   type BookingStage,
 } from '../../services/bookingService';
 import { useBooking } from '../../state/BookingContext';
+import { useConsultingContent, useSiteShell } from '../../state/SiteContentContext';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
+import { SectionFeedback } from '../ui/SectionFeedback';
 import { Stepper } from '../ui/Stepper';
 import { TimeSlotSelector } from './TimeSlotSelector';
 import styles from './BookingFlow.module.css';
@@ -17,14 +19,64 @@ import styles from './BookingFlow.module.css';
 export function BookingFlow() {
   const navigate = useNavigate();
   const flowCardRef = useRef<HTMLElement>(null);
-  const { stage, values, setStage, updateValues, completeDemoBooking } = useBooking();
+  const { settings } = useSiteShell();
+  const { data: consultingData, status: consultingStatus, error: consultingError, reload } =
+    useConsultingContent();
+  const {
+    stage,
+    values,
+    availability,
+    availabilityStatus,
+    availabilityError,
+    submitting,
+    submitError,
+    setStage,
+    updateValues,
+    refreshAvailability,
+    submitBooking,
+    clearSubmitError,
+  } = useBooking();
+
   const [detailsErrors, setDetailsErrors] = useState<BookingDetailsErrors>({});
   const [agreeChecked, setAgreeChecked] = useState(false);
   const [agreeError, setAgreeError] = useState('');
 
-  const dateBounds = useMemo(() => getAvailableDateBounds(10), []);
+  const copy = settings.uiCopy;
+  const dateBounds = availability?.dateBounds;
+  const sessionMeta = availability?.sessionMeta;
+
+  const slotsForSelectedDate: AvailabilitySlot[] = useMemo(() => {
+    if (!availability) return [];
+    if (values.date && availability.slotsByDate[values.date]) {
+      return availability.slotsByDate[values.date];
+    }
+    const firstDateKey = availability.availableDates[0]?.date;
+    return firstDateKey ? availability.slotsByDate[firstDateKey] ?? [] : [];
+  }, [availability, values.date]);
+
+  if (consultingStatus === 'loading' || consultingStatus === 'idle') {
+    return (
+      <section className={styles.flowCard} aria-label="Consultation booking steps">
+        <SectionFeedback mode="loading" message={copy.loadingApp} />
+      </section>
+    );
+  }
+
+  if (consultingStatus === 'error' || !consultingData) {
+    return (
+      <section className={styles.flowCard} aria-label="Consultation booking steps">
+        <SectionFeedback
+          mode="error"
+          message={consultingError || copy.errorHeading}
+          retryLabel={copy.errorRetry}
+          onRetry={reload}
+        />
+      </section>
+    );
+  }
 
   const goToStage = (nextStage: BookingStage) => {
+    clearSubmitError();
     setStage(nextStage);
     requestAnimationFrame(() => {
       const el = flowCardRef.current;
@@ -71,15 +123,25 @@ export function BookingFlow() {
     goToStage(3);
   };
 
-  const handleStep3Complete = () => {
+  const handleStep3Complete = async () => {
     if (!agreeChecked) {
-      setAgreeError('Please confirm that you understand this is a prototype simulation.');
+      setAgreeError(copy.bookingAgreeRequiredError);
       document.getElementById('bookingAgree')?.focus();
       return;
     }
     setAgreeError('');
-    completeDemoBooking();
-    navigate('/booking/success');
+
+    try {
+      await submitBooking();
+      navigate('/booking/success');
+    } catch (err) {
+      if (
+        err instanceof EdgeFunctionError &&
+        (err.code === 'SLOT_ALREADY_TAKEN' || err.code === 'SLOT_NOT_AVAILABLE')
+      ) {
+        updateValues({ time: '' });
+      }
+    }
   };
 
   return (
@@ -88,23 +150,35 @@ export function BookingFlow() {
       className={styles.flowCard}
       aria-label="Consultation booking steps"
     >
-      <Stepper steps={BOOKING_STEPS} currentStep={stage} />
+      <Stepper steps={consultingData.bookingSteps} currentStep={stage} />
+
+      {availabilityStatus === 'error' ? (
+        <div className={styles.demoBanner} role="alert">
+          <p style={{ margin: '0 0 12px' }}>
+            {availabilityError || copy.bookingAvailabilityErrorFallback}
+          </p>
+          <Button variant="secondary" onClick={() => void refreshAvailability()}>
+            {copy.bookingRetryAvailabilityBtn}
+          </Button>
+        </div>
+      ) : null}
 
       {stage === 1 ? (
         <div>
-          <h3 className={styles.stepTitle}>Select an available date</h3>
+          <h3 className={styles.stepTitle}>{settings.consultingStep1Title}</h3>
 
           <FormField
             id="bookingDate"
-            label="Preferred date"
-            helpText="Mock availability for prototype testing. Times are illustrative, not live calendar slots."
+            label={settings.consultingDateLabel}
+            helpText={settings.consultingDateHelp}
           >
             {(props) => (
               <input
                 {...props}
                 type="date"
-                min={dateBounds.min}
-                max={dateBounds.max}
+                min={dateBounds?.min}
+                max={dateBounds?.max}
+                disabled={availabilityStatus === 'loading' || !dateBounds}
                 value={values.date}
                 onChange={(e) => handleDateChange(e.target.value)}
               />
@@ -112,36 +186,44 @@ export function BookingFlow() {
           </FormField>
 
           <TimeSlotSelector
+            heading={settings.consultingSlotsHeading}
+            hintText={settings.consultingSlotsHint}
+            slots={slotsForSelectedDate}
             selectedSlot={values.time}
-            disabled={!values.date}
+            loading={availabilityStatus === 'loading'}
+            disabled={!values.date || availabilityStatus !== 'ready'}
+            uiCopy={copy}
             onSelect={(slot) => updateValues({ time: slot })}
           />
 
           <Button
             variant="primary"
             fullWidth
-            disabled={!values.date || !values.time}
+            disabled={!values.date || !values.time || availabilityStatus !== 'ready'}
             onClick={handleStep1Continue}
           >
-            Continue to details →
+            {settings.consultingStep1Cta}
           </Button>
         </div>
       ) : null}
 
       {stage === 2 ? (
         <form onSubmit={handleStep2Submit} noValidate>
-          <h3 className={styles.stepTitle}>Your details</h3>
-          <p className={styles.stepIntro}>
-            Tell us who is booking and what you would like to discuss.
-          </p>
+          <h3 className={styles.stepTitle}>{settings.consultingStep2Title}</h3>
+          <p className={styles.stepIntro}>{settings.consultingStep2Intro}</p>
 
-          <FormField id="bookName" label="Full name" error={detailsErrors.name}>
+          <FormField
+            id="bookName"
+            label={copy.bookingNameLabel}
+            optionalTag={copy.fieldOptionalTag}
+            error={detailsErrors.name}
+          >
             {(props) => (
               <input
                 {...props}
                 type="text"
                 autoComplete="name"
-                placeholder="Your name"
+                placeholder={copy.bookingNamePlaceholder}
                 required
                 value={values.name}
                 onChange={(e) => {
@@ -154,13 +236,18 @@ export function BookingFlow() {
             )}
           </FormField>
 
-          <FormField id="bookEmail" label="Email address" error={detailsErrors.email}>
+          <FormField
+            id="bookEmail"
+            label={copy.bookingEmailLabel}
+            optionalTag={copy.fieldOptionalTag}
+            error={detailsErrors.email}
+          >
             {(props) => (
               <input
                 {...props}
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder={copy.bookingEmailPlaceholder}
                 required
                 value={values.email}
                 onChange={(e) => {
@@ -175,7 +262,8 @@ export function BookingFlow() {
 
           <FormField
             id="bookTopic"
-            label="What would you like to discuss?"
+            label={copy.bookingTopicLabel}
+            optionalTag={copy.fieldOptionalTag}
             error={detailsErrors.topic}
           >
             {(props) => (
@@ -190,8 +278,8 @@ export function BookingFlow() {
                   }
                 }}
               >
-                <option value="">Select a topic</option>
-                {CONSULTING_TOPICS.map((topic) => (
+                <option value="">{copy.bookingTopicPlaceholder}</option>
+                {consultingData.consultingTopics.map((topic) => (
                   <option key={topic} value={topic}>
                     {topic}
                   </option>
@@ -202,14 +290,15 @@ export function BookingFlow() {
 
           <FormField
             id="bookChallenge"
-            label="Briefly describe your current challenge"
+            label={copy.bookingChallengeLabel}
             optional
+            optionalTag={copy.fieldOptionalTag}
             isTextarea
           >
             {(props) => (
               <textarea
                 {...props}
-                placeholder="What are you working on?"
+                placeholder={copy.bookingChallengePlaceholder}
                 value={values.challenge}
                 onChange={(e) => updateValues({ challenge: e.target.value })}
               />
@@ -218,14 +307,15 @@ export function BookingFlow() {
 
           <FormField
             id="bookGoal"
-            label="What would you like to achieve in this session?"
+            label={copy.bookingGoalLabel}
             optional
+            optionalTag={copy.fieldOptionalTag}
             isTextarea
           >
             {(props) => (
               <textarea
                 {...props}
-                placeholder="What would make this conversation useful?"
+                placeholder={copy.bookingGoalPlaceholder}
                 value={values.goal}
                 onChange={(e) => updateValues({ goal: e.target.value })}
               />
@@ -234,15 +324,16 @@ export function BookingFlow() {
 
           <FormField
             id="bookReference"
-            label="Reference link"
+            label={copy.bookingReferenceLabel}
             optional
+            optionalTag={copy.fieldOptionalTag}
             error={detailsErrors.reference}
           >
             {(props) => (
               <input
                 {...props}
                 type="url"
-                placeholder="https://"
+                placeholder={copy.bookingReferencePlaceholder}
                 value={values.reference}
                 onChange={(e) => {
                   updateValues({ reference: e.target.value });
@@ -256,10 +347,10 @@ export function BookingFlow() {
 
           <div className={styles.actions}>
             <Button variant="secondary" onClick={() => goToStage(1)}>
-              ← Back
+              {copy.bookingBackBtn}
             </Button>
             <Button variant="primary" type="submit">
-              Continue to payment →
+              {copy.bookingToPaymentBtn}
             </Button>
           </div>
         </form>
@@ -267,23 +358,28 @@ export function BookingFlow() {
 
       {stage === 3 ? (
         <div>
-          <h3 className={styles.stepTitle}>Review and payment</h3>
+          <h3 className={styles.stepTitle}>{settings.consultingStep3Title}</h3>
 
           <div className={styles.summaryList}>
             <div className={styles.summaryLine}>
-              <span>Consultation fee</span>
-              <strong>₹999</strong>
+              <span>{settings.consultingFeeLabel}</span>
+              <strong>{sessionMeta?.feeDisplay ?? '—'}</strong>
             </div>
             <div className={styles.summaryLine}>
-              <span>Payment method</span>
-              <strong>Demo checkout</strong>
+              <span>{settings.consultingPaymentMethodLabel}</span>
+              <strong>{settings.consultingPaymentMethodValue}</strong>
             </div>
           </div>
 
           <div className={styles.demoBanner} role="note">
-            Demo payment only. Clicking “Complete demo booking” simulates a successful payment and
-            creates a local confirmation reference. No money is collected.
+            {settings.consultingDemoBanner}
           </div>
+
+          {submitError ? (
+            <div className={styles.agreeError} role="alert" style={{ marginBottom: '12px' }}>
+              {submitError}
+            </div>
+          ) : null}
 
           <label className={styles.agreeLabel} htmlFor="bookingAgree">
             <input
@@ -291,6 +387,7 @@ export function BookingFlow() {
               type="checkbox"
               className={styles.agreeCheckbox}
               checked={agreeChecked}
+              disabled={submitting}
               aria-invalid={Boolean(agreeError)}
               aria-describedby={agreeError ? 'bookingAgree-error' : undefined}
               onChange={(e) => {
@@ -298,9 +395,7 @@ export function BookingFlow() {
                 if (e.target.checked) setAgreeError('');
               }}
             />
-            <span>
-              I have reviewed my booking details and understand this is a prototype simulation.
-            </span>
+            <span>{settings.consultingAgreeLabel}</span>
           </label>
 
           {agreeError ? (
@@ -310,11 +405,13 @@ export function BookingFlow() {
           ) : null}
 
           <div className={styles.actions}>
-            <Button variant="secondary" onClick={() => goToStage(2)}>
-              ← Back
+            <Button variant="secondary" disabled={submitting} onClick={() => goToStage(2)}>
+              {copy.bookingBackBtn}
             </Button>
-            <Button variant="primary" onClick={handleStep3Complete}>
-              Complete demo booking · ₹999
+            <Button variant="primary" disabled={submitting} onClick={() => void handleStep3Complete()}>
+              {submitting
+                ? copy.bookingConfirmingBtn
+                : `${settings.consultingConfirmCtaPrefix} · ${sessionMeta?.feeDisplay ?? ''}`}
             </Button>
           </div>
         </div>

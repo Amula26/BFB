@@ -1,7 +1,9 @@
-import { WORK_PROCESS_STAGES, type ProcessStage } from '../../data/products';
+import { useSiteShell } from '../../state/SiteContentContext';
+import type { ProcessStage, ProcessStageKey } from '../../types/cms';
+import { RemoteSvgIcon } from '../ui/RemoteSvgIcon';
 import styles from './SixDFramework.module.css';
 
-function StageIcon({ id }: { id: ProcessStage['id'] }) {
+function StageIcon({ id }: { id: ProcessStageKey }) {
   switch (id) {
     case 'discover':
       return (
@@ -49,24 +51,37 @@ function StageIcon({ id }: { id: ProcessStage['id'] }) {
   }
 }
 
-export function SixDFramework() {
+interface SixDFrameworkProps {
+  stages: ProcessStage[];
+}
+
+export function SixDFramework({ stages }: SixDFrameworkProps) {
+  const { settings } = useSiteShell();
+  const useStorage = settings.uiCopy.mediaBaseMode === 'supabase_storage';
+
   return (
     <section className="section" aria-labelledby="work-heading">
       <div className={styles.sectionHead}>
         <h2 id="work-heading" className="section-title">
-          How I Work - The 6D framework
+          {settings.workSectionTitle}
         </h2>
       </div>
 
-      <div className={styles.process} aria-label="The six stages of my process">
-        {WORK_PROCESS_STAGES.map((stage) => (
+      <div className={styles.process} aria-label={settings.workSectionTitle}>
+        {stages.map((stage) => (
           <article key={stage.id} className={styles.step}>
             <div className={styles.visual}>
               <span className={styles.badge} aria-hidden="true">
                 {stage.step}
               </span>
               <span className={styles.iconTile} aria-hidden="true">
-                <StageIcon id={stage.id} />
+                <RemoteSvgIcon
+                  asset={stage.iconAsset}
+                  useStorage={useStorage}
+                  size={30}
+                  color="var(--color-text)"
+                  fallback={<StageIcon id={stage.id} />}
+                />
               </span>
             </div>
             <h3 className={styles.title}>{stage.title}</h3>

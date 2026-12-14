@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { DESKTOP_NAV_ITEMS } from '../../data/navigation';
+import { useSiteShell } from '../../state/SiteContentContext';
 import styles from './DesktopNav.module.css';
 
 interface DesktopNavProps {
@@ -7,9 +7,11 @@ interface DesktopNavProps {
 }
 
 export function DesktopNav({ isConsultingActive }: DesktopNavProps) {
+  const { desktopNav } = useSiteShell();
+
   return (
     <nav className={styles.nav} aria-label="Main navigation">
-      {DESKTOP_NAV_ITEMS.map((item) => {
+      {desktopNav.map((item) => {
         if (item.id === 'consulting') {
           return (
             <NavLink

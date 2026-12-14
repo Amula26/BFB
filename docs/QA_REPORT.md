@@ -59,3 +59,29 @@ Every page (`/`, `/consulting`, `/courses`, `/about`) was loaded in headless Chr
 - **Course lessons locked**: All 17 lessons (245 topics) in `src/data/curriculum.ts` remain non-interactive `"Coming soon"` entries until lesson material and workbooks are authored.
 - **Contrast note on `#E6122A` text links**: Canonical `#E6122A` on `#0F0F10` yields `~4.10:1` contrast (sufficient for large text, buttons with `#FFFFFF` text at `~4.7:1`, icons, and borders; slightly below WCAG AA `4.5:1` for normal-size inline text links such as the underlined email link). Preserved per `Agent_Guide.md` §3.2 (`color.highlight: #E6122A`).
 - **Physical Android device testing**: Browser verification ran in headless Chrome mobile emulation (`320px–430px`); real-device Android Chrome testing (including virtual keyboard & native `<input type="date">` picker ergonomics) was not run in this environment.
+
+---
+
+## 5. Phase 3 Supabase Backend Integration Verification (2026-12-14)
+
+- **Build & Typecheck**: `npm.cmd run typecheck` (`tsc -b --noEmit`) and `npm.cmd run build` (`vite build`) exited `0` after removing static `src/data/*` files and wiring `@supabase/supabase-js@2.49.4`.
+- **Public CMS REST Verification (`sb_publishable_...` key)**: All 13 CMS tables returned HTTP `200` with exact seeded row counts (`site_settings: 1`, `navigation_items: 8`, `social_links: 2`, `hero_trust_benefits: 3`, `products: 3`, `work_process_stages: 6`, `consulting_topics: 6`, `booking_steps: 3`, `founder_profile: 1`, `founder_bio_paragraphs: 3`, `founder_social_profiles: 3`, `course_lessons: 17`, `course_topics: 245`).
+- **Negative Security Verification (`anon`)**:
+  - `POST /rest/v1/products` returned HTTP `401`.
+  - `GET` requests on `consultation_bookings`, `consultation_settings`, `payment_transactions`, `admin_users`, and `webhook_events` all returned HTTP `401`.
+- **Edge Functions Deployed (`verify_jwt: false`)**: `get-availability`, `create-booking`, `verify-payment`, `get-booking-confirmation`, and `payment-webhook` are `ACTIVE`; live `GET /functions/v1/get-availability` returned HTTP `200` (`One-to-one online session`, `₹999`, `demo_verified`, `10` IST dates).
+- **Local Vite & Static Asset Check**: `http://localhost:5173/` and all 6 `/assets/*` images returned HTTP `200`.
+- **Browser Subagent Note**: Interactive Chrome DevTools visual QA on this session was blocked because Chrome remote debugging (`chrome://inspect/#remote-debugging` / `DevToolsActivePort`) was not active; end-to-end visual verification should be re-run once Chrome remote debugging is enabled, and live `create-booking` / `verify-payment` submission was not triggered in production DB to avoid creating uncleaned test booking rows.
+
+---
+
+## 6. Storage, `media_assets` & Route-Scoped CMS Verification (2026-12-14)
+
+- **Migrations Applied**: `0006_storage_and_media_assets` (`20261214130541`) and `0007_seed_media_assets_and_backfill_cms` (`20261214130812`) applied cleanly; `get_advisors` (`performance` & `security`) confirms `0` unindexed foreign keys across all new asset FKs.
+- **Storage Buckets Created (`6/6`)**: `brand-assets`, `product-assets`, `founder-assets`, `course-assets`, `interface-assets` (`public: true`), and `documents` (`public: false`).
+- **Storage Binary Upload Status**: `storage.objects` count is currently `0` because `supabase_mcp` does not provide a file-upload tool and `service_role` keys are withheld from AI context; run `node scripts/upload-storage-assets.mjs` with `SUPABASE_SERVICE_ROLE_KEY` to upload the `25` tracked assets and switch `site_settings`/`products`/`founder_profile` URLs to CDN URLs. Local `public/assets/*` and `public/favicon.png` remain intact (`HTTP 200`).
+- **Route-Scoped Relational Queries Verified**: `shell`, `products (3)` with `icon_asset`, `founder_profile` with `portrait_asset`, `course_workbooks (17)`, and `media_assets (25)` all verified live via `@supabase/supabase-js`.
+- **Security & Auth Verification**:
+  - `anon` `POST` on `media_assets`, `product_screenshots`, `course_workbooks`, `footer_links` returned HTTP `401`.
+  - `admin-media-upload` (no token & forged token) -> HTTP `401`; `admin-cms` (no token) -> HTTP `401`; `get-workbook-url` (locked `workbook-lesson-01`) -> HTTP `403`; private `documents` public path -> HTTP `400`.
+- **Typecheck & Build**: `tsc -b --noEmit` and `vite build` exited `0` (`dist/index.html` + bundled Inter fonts built in `1.66s`).

@@ -1,19 +1,23 @@
+import { useEffect } from 'react';
 import { BookingFlow } from '../components/consulting/BookingFlow';
 import { BookingSummary } from '../components/consulting/BookingSummary';
 import { useBooking } from '../state/BookingContext';
+import { useSiteShell } from '../state/SiteContentContext';
 import styles from './ConsultingPage.module.css';
 
 export function ConsultingPage() {
-  const { values } = useBooking();
+  const { settings } = useSiteShell();
+  const { values, ensureAvailabilityLoaded } = useBooking();
+
+  useEffect(() => {
+    ensureAvailabilityLoaded();
+  }, [ensureAvailabilityLoaded]);
 
   return (
     <div className="page">
       <div className="page-intro">
-        <h1 className="page-title">Book a consultation.</h1>
-        <p className="lead">
-          Choose an available time, share your preparation notes and complete the booking in one
-          simple flow.
-        </p>
+        <h1 className="page-title">{settings.consultingPageTitle}</h1>
+        <p className="lead">{settings.consultingPageLead}</p>
       </div>
 
       <div className={styles.layout}>

@@ -1,8 +1,10 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { MOBILE_BOTTOM_NAV_ITEMS, type NavDestination } from '../../data/navigation';
+import { useSiteShell } from '../../state/SiteContentContext';
+import type { NavKey } from '../../types/cms';
+import { RemoteSvgIcon } from '../ui/RemoteSvgIcon';
 import styles from './MobileBottomNav.module.css';
 
-function BottomNavIcon({ id }: { id: NavDestination['id'] }) {
+function BottomNavIcon({ id }: { id: NavKey }) {
   if (id === 'home') {
     return (
       <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
@@ -42,11 +44,13 @@ function BottomNavIcon({ id }: { id: NavDestination['id'] }) {
 
 export function MobileBottomNav() {
   const { pathname } = useLocation();
+  const { mobileNav, settings } = useSiteShell();
+  const useStorage = settings.uiCopy.mediaBaseMode === 'supabase_storage';
   const isConsultingActive = pathname === '/consulting' || pathname === '/booking/success';
 
   return (
     <nav className={styles.bottomNav} aria-label="Mobile navigation">
-      {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
+      {mobileNav.map((item) => {
         if (item.id === 'consulting') {
           return (
             <NavLink
@@ -59,8 +63,18 @@ export function MobileBottomNav() {
               }
               aria-current={isConsultingActive ? 'page' : undefined}
             >
-              <BottomNavIcon id={item.id} />
-              <span>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <RemoteSvgIcon
+                    asset={item.iconAsset}
+                    useStorage={useStorage}
+                    size={20}
+                    color={isActive || isConsultingActive ? 'var(--color-brand)' : 'currentColor'}
+                    fallback={<BottomNavIcon id={item.id} />}
+                  />
+                  <span>{item.label}</span>
+                </>
+              )}
             </NavLink>
           );
         }
@@ -74,8 +88,18 @@ export function MobileBottomNav() {
               [styles.item, isActive ? styles.active : ''].filter(Boolean).join(' ')
             }
           >
-            <BottomNavIcon id={item.id} />
-            <span>{item.label}</span>
+            {({ isActive }) => (
+              <>
+                <RemoteSvgIcon
+                  asset={item.iconAsset}
+                  useStorage={useStorage}
+                  size={20}
+                  color={isActive ? 'var(--color-brand)' : 'currentColor'}
+                  fallback={<BottomNavIcon id={item.id} />}
+                />
+                <span>{item.label}</span>
+              </>
+            )}
           </NavLink>
         );
       })}

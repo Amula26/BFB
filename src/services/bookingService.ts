@@ -1,3 +1,5 @@
+import { invokeEdgeFunction } from '../lib/supabaseClient';
+
 export interface BookingFormValues {
   date: string;
   time: string;
@@ -19,18 +21,115 @@ export interface BookingDetailsErrors {
   reference?: string;
 }
 
-export function getAvailableDateBounds(dayCount = 10): { min: string; max: string } {
-  const formatDate = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export interface ConsultationSessionMeta {
+  title: string;
+  format: string;
+  timezone: string;
+  slotDurationMinutes: number;
+  bookingWindowDays: number;
+  feePaise: number;
+  feeDisplay: string;
+  currency: string;
+  holdMinutes: number;
+  paymentMode: 'demo_verified' | 'razorpay_test' | 'razorpay_live';
+}
 
-  const first = new Date();
-  first.setHours(12, 0, 0, 0);
-  first.setDate(first.getDate() + 1);
+export interface AvailabilitySlot {
+  slotTime: string;
+  label: string;
+  isPopular: boolean;
+  isAvailable: boolean;
+  reason?: 'booked' | 'blocked';
+}
 
-  const last = new Date(first);
-  last.setDate(first.getDate() + (dayCount - 1));
+export interface AvailabilityResponse {
+  sessionMeta: ConsultationSessionMeta;
+  dateBounds: { min: string; max: string };
+  availableDates: Array<{ date: string; availableCount: number }>;
+  slotsByDate: Record<string, AvailabilitySlot[]>;
+}
 
-  return { min: formatDate(first), max: formatDate(last) };
+export interface BookingConfirmation {
+  referenceCode: string;
+  bookingDate: string;
+  slotTime: string;
+  slotLabel: string;
+  visitorName: string;
+  visitorEmail: string;
+  topic: string;
+  challenge: string;
+  goal: string;
+  referenceUrl: string | null;
+  feePaise: number;
+  feeDisplay: string;
+  currency: string;
+  status: string;
+  confirmedAt: string | null;
+}
+
+interface CreateBookingResponse {
+  referenceCode: string;
+  lookupToken: string;
+  bookingDate: string;
+  slotTime: string;
+  slotLabel: string;
+  feePaise: number;
+  feeDisplay: string;
+  currency: string;
+  holdExpiresAt: string;
+  paymentMode: 'demo_verified' | 'razorpay_test' | 'razorpay_live';
+  provider: 'demo' | 'razorpay';
+  providerOrderId: string;
+  razorpayKeyId?: string;
+}
+
+interface VerifyPaymentResponse {
+  outcome: string;
+  paymentMode: string;
+  booking: BookingConfirmation | null;
+}
+
+interface LookupConfirmationResponse {
+  paymentMode: string;
+  booking: BookingConfirmation;
+}
+
+const CONFIRMATION_STORAGE_KEY = 'bfb_last_booking_receipt_v1';
+
+export function saveConfirmationReceipt(referenceCode: string, lookupToken: string) {
+  try {
+    sessionStorage.setItem(
+      CONFIRMATION_STORAGE_KEY,
+      JSON.stringify({ referenceCode, lookupToken })
+    );
+  } catch {
+    // Ignore storage quota / privacy mode restrictions
+  }
+}
+
+export function loadConfirmationReceipt(): { referenceCode: string; lookupToken: string } | null {
+  try {
+    const raw = sessionStorage.getItem(CONFIRMATION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { referenceCode?: string; lookupToken?: string };
+    if (parsed.referenceCode && parsed.lookupToken) {
+      return {
+        referenceCode: parsed.referenceCode,
+        lookupToken: parsed.lookupToken,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearConfirmationReceipt() {
+  try {
+    sessionStorage.removeItem(CONFIRMATION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
 }
 
 export function formatBookingDate(dateStr: string, includeWeekday = true): string {
@@ -77,6 +176,58 @@ export function validateBookingDetails(values: BookingFormValues): BookingDetail
   return errors;
 }
 
-export function generateDemoBookingReference(): string {
-  return `BFB-DEMO-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+export async function fetchAvailability(): Promise<AvailabilityResponse> {
+  return invokeEdgeFunction<AvailabilityResponse>('get-availability', { method: 'GET' });
+}
+
+export async function createAndVerifyConsultationBooking(
+  values: BookingFormValues
+): Promise<BookingConfirmation> {
+  const created = await invokeEdgeFunction<CreateBookingResponse>('create-booking', {
+    method: 'POST',
+    body: {
+      bookingDate: values.date,
+      slotTime: values.time,
+      visitorName: values.name.trim(),
+      visitorEmail: values.email.trim(),
+      topic: values.topic.trim(),
+      challenge: values.challenge.trim(),
+      goal: values.goal.trim(),
+      referenceUrl: values.reference.trim(),
+      privacyAccepted: true,
+    },
+  });
+
+  if (created.paymentMode !== 'demo_verified') {
+    throw new Error(
+      'Live Razorpay checkout is enabled on the backend; Razorpay modal keys must be completed in checkout before confirming.'
+    );
+  }
+
+  const verified = await invokeEdgeFunction<VerifyPaymentResponse>('verify-payment', {
+    method: 'POST',
+    body: {
+      referenceCode: created.referenceCode,
+      lookupToken: created.lookupToken,
+      providerOrderId: created.providerOrderId,
+    },
+  });
+
+  if (!verified.booking) {
+    throw new Error('Booking was reserved, but confirmation details could not be loaded.');
+  }
+
+  saveConfirmationReceipt(created.referenceCode, created.lookupToken);
+  return verified.booking;
+}
+
+export async function fetchBookingConfirmation(
+  referenceCode: string,
+  lookupToken: string
+): Promise<BookingConfirmation> {
+  const data = await invokeEdgeFunction<LookupConfirmationResponse>('get-booking-confirmation', {
+    method: 'POST',
+    body: { referenceCode, lookupToken },
+  });
+  return data.booking;
 }

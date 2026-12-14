@@ -1,21 +1,41 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { formatBookingDate } from '../services/bookingService';
 import { useBooking } from '../state/BookingContext';
+import { useSiteShell } from '../state/SiteContentContext';
 import styles from './BookingSuccessPage.module.css';
 
 export function BookingSuccessPage() {
   const navigate = useNavigate();
-  const { bookingId, values, resetBooking } = useBooking();
+  const { settings } = useSiteShell();
+  const { confirmation, restoreConfirmationIfNeeded, resetBooking } = useBooking();
+  const [checkingReceipt, setCheckingReceipt] = useState(!confirmation);
+
+  const copy = settings.uiCopy;
 
   useEffect(() => {
-    if (!bookingId) {
-      navigate('/consulting', { replace: true });
+    let active = true;
+    if (confirmation) {
+      setCheckingReceipt(false);
+      return;
     }
-  }, [bookingId, navigate]);
 
-  if (!bookingId) {
+    void restoreConfirmationIfNeeded().then((restored) => {
+      if (!active) return;
+      if (!restored) {
+        navigate('/consulting', { replace: true });
+      } else {
+        setCheckingReceipt(false);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [confirmation, navigate, restoreConfirmationIfNeeded]);
+
+  if (checkingReceipt || !confirmation) {
     return null;
   }
 
@@ -30,52 +50,51 @@ export function BookingSuccessPage() {
         <div className={styles.mark} aria-hidden="true">
           ✓
         </div>
-        <div className="eyebrow">Booking confirmed · Demo</div>
+        <div className="eyebrow">{settings.bookingSuccessEyebrow}</div>
         <h1 id="booking-confirmed-title" className={`page-title ${styles.title}`}>
-          Your booking is confirmed.
+          {settings.bookingSuccessTitle}
         </h1>
-        <p className={`lead ${styles.leadCentered}`}>
-          Your mock booking has been completed successfully. This is a simulated confirmation, not a
-          real appointment or payment.
-        </p>
+        <p className={`lead ${styles.leadCentered}`}>{settings.bookingSuccessLead}</p>
 
         <div className={styles.detailsCard}>
           <div className={styles.line}>
-            <span>Booking reference</span>
-            <strong>{bookingId}</strong>
+            <span>{copy.successRefLabel}</span>
+            <strong>{confirmation.referenceCode}</strong>
           </div>
           <div className={styles.line}>
-            <span>Name</span>
-            <strong>{values.name}</strong>
+            <span>{copy.successNameLabel}</span>
+            <strong>{confirmation.visitorName}</strong>
           </div>
           <div className={styles.line}>
-            <span>Email</span>
-            <strong>{values.email}</strong>
+            <span>{copy.successEmailLabel}</span>
+            <strong>{confirmation.visitorEmail}</strong>
           </div>
           <div className={styles.line}>
-            <span>Date</span>
-            <strong>{formatBookingDate(values.date, false)}</strong>
+            <span>{copy.successDateLabel}</span>
+            <strong>{formatBookingDate(confirmation.bookingDate, false)}</strong>
           </div>
           <div className={styles.line}>
-            <span>Time</span>
-            <strong>{values.time}</strong>
+            <span>{copy.successTimeLabel}</span>
+            <strong>{confirmation.slotLabel}</strong>
           </div>
           <div className={styles.line}>
-            <span>Topic</span>
-            <strong>{values.topic}</strong>
+            <span>{copy.successTopicLabel}</span>
+            <strong>{confirmation.topic}</strong>
           </div>
           <div className={styles.line}>
-            <span>Payment</span>
-            <strong>Demo payment · ₹999</strong>
+            <span>{copy.successPaymentLabel}</span>
+            <strong>
+              {settings.consultingPaymentMethodValue} · {confirmation.feeDisplay}
+            </strong>
           </div>
         </div>
 
         <div className={styles.actions}>
           <Button variant="primary" to="/">
-            Back to homepage
+            {copy.successHomeBtn}
           </Button>
           <Button variant="secondary" onClick={handleBookAnother}>
-            Book another session
+            {copy.successBookAnotherBtn}
           </Button>
         </div>
       </section>

@@ -1,8 +1,10 @@
-import founderPortrait from '../assets/founder-raji.png';
-import { FOUNDER_CONTENT, FOUNDER_PROFILES, type FounderSocialProfile } from '../data/about';
+import { RemoteSvgIcon } from '../components/ui/RemoteSvgIcon';
+import { SectionFeedback } from '../components/ui/SectionFeedback';
+import { useAboutContent, useSiteShell } from '../state/SiteContentContext';
+import type { FounderSocialKey } from '../types/cms';
 import styles from './AboutPage.module.css';
 
-function FounderSocialIcon({ id }: { id: FounderSocialProfile['id'] }) {
+function FounderSocialIcon({ id }: { id: FounderSocialKey }) {
   if (id === 'portfolio') {
     return (
       <svg viewBox="0 0 24 24">
@@ -31,42 +33,69 @@ function FounderSocialIcon({ id }: { id: FounderSocialProfile['id'] }) {
 }
 
 export function AboutPage() {
+  const { settings } = useSiteShell();
+  const { data, status, error, reload } = useAboutContent();
+  const useStorage = settings.uiCopy.mediaBaseMode === 'supabase_storage';
+
+  if (status === 'loading' || status === 'idle') {
+    return (
+      <div className="page">
+        <SectionFeedback mode="loading" message={settings.uiCopy.loadingApp} />
+      </div>
+    );
+  }
+
+  if (status === 'error' || !data) {
+    return (
+      <div className="page">
+        <SectionFeedback
+          mode="error"
+          message={error || settings.uiCopy.errorHeading}
+          retryLabel={settings.uiCopy.errorRetry}
+          onRetry={reload}
+        />
+      </div>
+    );
+  }
+
+  const { founder, founderProfiles } = data;
+
   return (
     <div className="page">
       <section className={styles.section} aria-labelledby="about-heading">
         <div className={styles.header}>
           <h1 id="about-heading" className="page-title">
-            {FOUNDER_CONTENT.heading}
+            {founder.heading}
           </h1>
         </div>
 
         <div className={styles.intro}>
           <div className={styles.statement}>
-            <blockquote className={styles.quote}>{FOUNDER_CONTENT.statement}</blockquote>
+            <blockquote className={styles.quote}>{founder.statement}</blockquote>
             <p className={styles.byline}>
-              <span className={styles.role}>{FOUNDER_CONTENT.roleLabel}</span>
+              <span className={styles.role}>{founder.roleLabel}</span>
               <span aria-hidden="true">—</span>
-              <strong>{FOUNDER_CONTENT.name}</strong>
+              <strong>{founder.name}</strong>
             </p>
           </div>
 
           <img
             className={styles.portrait}
-            src={founderPortrait}
-            alt={FOUNDER_CONTENT.portraitAlt}
-            width={252}
-            height={252}
+            src={founder.portraitUrl}
+            alt={founder.portraitAlt}
+            width={founder.portraitAsset?.width ?? 252}
+            height={founder.portraitAsset?.height ?? 252}
           />
         </div>
 
         <div className={styles.bio}>
-          {FOUNDER_CONTENT.paragraphs.map((paragraph) => (
+          {founder.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
         </div>
 
-        <nav className={styles.socials} aria-label="Raji Amula profiles">
-          {FOUNDER_PROFILES.map((profile) => (
+        <nav className={styles.socials} aria-label={`${founder.name} profiles`}>
+          {founderProfiles.map((profile) => (
             <a
               key={profile.id}
               className={[styles.socialCard, styles[profile.id]].join(' ')}
@@ -76,7 +105,13 @@ export function AboutPage() {
               aria-label={profile.ariaLabel}
             >
               <span className={styles.socialIcon} aria-hidden="true">
-                <FounderSocialIcon id={profile.id} />
+                <RemoteSvgIcon
+                  asset={profile.iconAsset}
+                  useStorage={useStorage}
+                  size={21}
+                  color="currentColor"
+                  fallback={<FounderSocialIcon id={profile.id} />}
+                />
               </span>
               <span className={styles.socialText}>
                 <strong>{profile.title}</strong>

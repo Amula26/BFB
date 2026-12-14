@@ -1,37 +1,56 @@
 import { CourseMetaPills } from '../components/course/CourseMetaPills';
 import { LessonCard } from '../components/course/LessonCard';
-import { CURRICULUM_LESSONS } from '../data/curriculum';
+import { SectionFeedback } from '../components/ui/SectionFeedback';
+import { useCoursesContent, useSiteShell } from '../state/SiteContentContext';
 import styles from './CoursesPage.module.css';
 
 export function CoursesPage() {
-  const totalTopics = CURRICULUM_LESSONS.reduce((sum, lesson) => sum + lesson.topics.length, 0);
+  const { settings } = useSiteShell();
+  const { data, status, error, reload } = useCoursesContent();
 
   return (
     <div className="page">
       <section className={styles.hero} aria-labelledby="course-heading">
         <h1 id="course-heading" className="page-title">
-          Understand the foundations of building web and mobile apps.
+          {settings.coursesPageTitle}
         </h1>
-        <p className="lead">
-          A structured learning path across people, design, business, product, technology and
-          AI-assisted development. Browse the full curriculum and see what is coming next.
-        </p>
+        <p className="lead">{settings.coursesPageLead}</p>
 
-        <CourseMetaPills lessonCount={CURRICULUM_LESSONS.length} topicCount={totalTopics} />
+        {data ? (
+          <CourseMetaPills
+            lessonCount={data.curriculumLessons.length}
+            topicCount={data.totalTopicsCount}
+            workbooksLabel={settings.coursesWorkbooksLabel}
+            uiCopy={settings.uiCopy}
+          />
+        ) : null}
       </section>
 
       <section aria-labelledby="curriculum-heading">
         <div className={styles.curriculumHeader}>
           <h2 id="curriculum-heading" className="section-title">
-            Course curriculum
+            {settings.coursesSectionTitle}
           </h2>
         </div>
 
-        <div className={styles.curriculumList}>
-          {CURRICULUM_LESSONS.map((lesson, index) => (
-            <LessonCard key={lesson.title} lesson={lesson} index={index} />
-          ))}
-        </div>
+        {status === 'loading' || status === 'idle' ? (
+          <SectionFeedback mode="loading" message={settings.uiCopy.loadingApp} />
+        ) : status === 'error' || !data ? (
+          <SectionFeedback
+            mode="error"
+            message={error || settings.uiCopy.errorHeading}
+            retryLabel={settings.uiCopy.errorRetry}
+            onRetry={reload}
+          />
+        ) : data.curriculumLessons.length === 0 ? (
+          <SectionFeedback mode="empty" message={settings.coursesLockedStatusLabel} />
+        ) : (
+          <div className={styles.curriculumList}>
+            {data.curriculumLessons.map((lesson) => (
+              <LessonCard key={lesson.id} lesson={lesson} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

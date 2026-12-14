@@ -1,8 +1,9 @@
-import heroPhoneImage from '../../assets/hero-phone.png';
-import { HERO_TRUST_BENEFITS, type TrustBenefit } from '../../data/products';
+import { useSiteShell } from '../../state/SiteContentContext';
+import type { TrustBenefit, TrustBenefitKey } from '../../types/cms';
+import { RemoteSvgIcon } from '../ui/RemoteSvgIcon';
 import styles from './HeroSection.module.css';
 
-function TrustBenefitIcon({ id }: { id: TrustBenefit['id'] }) {
+function TrustBenefitIcon({ id }: { id: TrustBenefitKey }) {
   if (id === 'free') {
     return (
       <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -29,20 +30,28 @@ function TrustBenefitIcon({ id }: { id: TrustBenefit['id'] }) {
   );
 }
 
-export function HeroSection() {
+interface HeroSectionProps {
+  trustBenefits: TrustBenefit[];
+}
+
+export function HeroSection({ trustBenefits }: HeroSectionProps) {
+  const { settings } = useSiteShell();
+  const useStorage = settings.uiCopy.mediaBaseMode === 'supabase_storage';
+
   return (
     <section className={styles.hero} aria-labelledby="hero-heading">
       <div className={styles.copy}>
         <h1 id="hero-heading" className={styles.headline}>
-          I build apps.
+          {settings.heroHeadlineLine1}
           <br />
-          I teach you to build
+          {settings.heroHeadlineLine2}
           <br />
-          them — <span className={styles.highlightPill}>For free.</span>
+          {settings.heroHeadlineLine3Prefix}{' '}
+          <span className={styles.highlightPill}>{settings.heroHighlightPill}</span>
         </h1>
 
         <div className={styles.trustList} aria-label="Learning platform benefits">
-          {HERO_TRUST_BENEFITS.map((item, idx) => (
+          {trustBenefits.map((item, idx) => (
             <div key={item.id} style={{ display: 'contents' }}>
               {idx > 0 ? (
                 <span
@@ -54,7 +63,13 @@ export function HeroSection() {
               ) : null}
               <div className={styles.trustItem}>
                 <span className={styles.trustIcon} aria-hidden="true">
-                  <TrustBenefitIcon id={item.id} />
+                  <RemoteSvgIcon
+                    asset={item.iconAsset}
+                    useStorage={useStorage}
+                    size={24}
+                    color="var(--color-brand)"
+                    fallback={<TrustBenefitIcon id={item.id} />}
+                  />
                 </span>
                 <strong className={styles.trustLabel}>
                   {item.lines[0]}
@@ -70,10 +85,10 @@ export function HeroSection() {
       <div className={styles.visual}>
         <img
           className={styles.heroImage}
-          src={heroPhoneImage}
-          alt="Build From BASE displayed on a smartphone"
-          width={240}
-          height={306}
+          src={settings.heroImageUrl}
+          alt={settings.heroImageAlt}
+          width={settings.heroImageAsset?.width ?? 240}
+          height={settings.heroImageAsset?.height ?? 306}
           fetchPriority="high"
         />
       </div>

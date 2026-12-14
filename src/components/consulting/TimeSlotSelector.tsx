@@ -1,39 +1,69 @@
-import { BOOKING_TIME_SLOTS, POPULAR_TIME_SLOT } from '../../data/consulting';
+import type { AvailabilitySlot } from '../../services/bookingService';
+import type { UiCopyMap } from '../../types/cms';
 import styles from './TimeSlotSelector.module.css';
 
 interface TimeSlotSelectorProps {
+  heading: string;
+  hintText: string;
+  slots: AvailabilitySlot[];
   selectedSlot: string;
   disabled: boolean;
-  onSelect: (slot: string) => void;
+  loading?: boolean;
+  uiCopy: UiCopyMap;
+  onSelect: (slotLabel: string) => void;
 }
 
-export function TimeSlotSelector({ selectedSlot, disabled, onSelect }: TimeSlotSelectorProps) {
+export function TimeSlotSelector({
+  heading,
+  hintText,
+  slots,
+  selectedSlot,
+  disabled,
+  loading = false,
+  uiCopy,
+  onSelect,
+}: TimeSlotSelectorProps) {
+  const showEmptyClosedNote =
+    !disabled && !loading && slots.length > 0 && slots.every((s) => !s.isAvailable);
+
   return (
     <div>
       <div className={styles.headerRow}>
-        <h4 className={styles.heading}>Available time slots</h4>
-        {disabled ? <span className={styles.hint}>Choose a date first</span> : null}
+        <h4 className={styles.heading}>{heading}</h4>
+        {loading ? (
+          <span className={styles.hint}>{uiCopy.slotCheckingHint}</span>
+        ) : disabled ? (
+          <span className={styles.hint}>{hintText}</span>
+        ) : showEmptyClosedNote ? (
+          <span className={styles.hint}>{uiCopy.slotClosedHint}</span>
+        ) : null}
       </div>
 
-      <div className={styles.grid} role="group" aria-label="Available time slots">
-        {BOOKING_TIME_SLOTS.map((slot) => {
-          const isSelected = selectedSlot === slot;
-          const isPopular = slot === POPULAR_TIME_SLOT;
+      <div className={styles.grid} role="group" aria-label={heading}>
+        {slots.map((slot) => {
+          const isSelected = selectedSlot === slot.label;
+          const slotDisabled = disabled || loading || !slot.isAvailable;
 
           return (
             <button
-              key={slot}
+              key={slot.slotTime}
               type="button"
               className={[styles.slotBtn, isSelected ? styles.selected : ''].filter(Boolean).join(' ')}
-              disabled={disabled}
+              disabled={slotDisabled}
               aria-pressed={isSelected}
-              onClick={() => onSelect(slot)}
+              onClick={() => onSelect(slot.label)}
             >
-              <span>{slot}</span>
+              <span>{slot.label}</span>
               {isSelected ? (
-                <span className={styles.slotSub}>Selected</span>
-              ) : isPopular ? (
-                <span className={styles.slotSub}>Popular</span>
+                <span className={styles.slotSub}>{uiCopy.slotSelectedLabel}</span>
+              ) : !slot.isAvailable && !disabled ? (
+                <span className={styles.slotSub}>
+                  {slot.reason === 'booked'
+                    ? uiCopy.slotBookedLabel
+                    : uiCopy.slotUnavailableLabel}
+                </span>
+              ) : slot.isPopular ? (
+                <span className={styles.slotSub}>{uiCopy.slotPopularLabel}</span>
               ) : null}
             </button>
           );

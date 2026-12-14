@@ -1,6 +1,18 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
-  generateDemoBookingReference,
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  clearConfirmationReceipt,
+  createAndVerifyConsultationBooking,
+  fetchAvailability,
+  fetchBookingConfirmation,
+  loadConfirmationReceipt,
+  type AvailabilityResponse,
+  type BookingConfirmation,
   type BookingFormValues,
   type BookingStage,
 } from '../services/bookingService';
@@ -20,10 +32,19 @@ const INITIAL_BOOKING_VALUES: BookingFormValues = {
 interface BookingContextValue {
   stage: BookingStage;
   values: BookingFormValues;
-  bookingId: string;
+  confirmation: BookingConfirmation | null;
+  availability: AvailabilityResponse | null;
+  availabilityStatus: 'idle' | 'loading' | 'ready' | 'error';
+  availabilityError: string | null;
+  submitting: boolean;
+  submitError: string | null;
   setStage: (stage: BookingStage) => void;
   updateValues: (patch: Partial<BookingFormValues>) => void;
-  completeDemoBooking: () => string;
+  ensureAvailabilityLoaded: () => void;
+  refreshAvailability: () => Promise<void>;
+  submitBooking: () => Promise<BookingConfirmation>;
+  restoreConfirmationIfNeeded: () => Promise<BookingConfirmation | null>;
+  clearSubmitError: () => void;
   resetBooking: () => void;
 }
 
@@ -32,22 +53,83 @@ const BookingContext = createContext<BookingContextValue | null>(null);
 export function BookingProvider({ children }: { children: ReactNode }) {
   const [stage, setStage] = useState<BookingStage>(1);
   const [values, setValues] = useState<BookingFormValues>(INITIAL_BOOKING_VALUES);
-  const [bookingId, setBookingId] = useState('');
+  const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
+  const [availability, setAvailability] = useState<AvailabilityResponse | null>(null);
+  const [availabilityStatus, setAvailabilityStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'error'
+  >('idle');
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const refreshAvailability = useCallback(async () => {
+    setAvailabilityStatus('loading');
+    setAvailabilityError(null);
+    try {
+      const data = await fetchAvailability();
+      setAvailability(data);
+      setAvailabilityStatus('ready');
+    } catch (err) {
+      setAvailabilityError(
+        err instanceof Error ? err.message : 'Unable to load consultation availability.'
+      );
+      setAvailabilityStatus('error');
+    }
+  }, []);
+
+  const ensureAvailabilityLoaded = useCallback(() => {
+    if (availabilityStatus === 'idle') {
+      void refreshAvailability();
+    }
+  }, [availabilityStatus, refreshAvailability]);
 
   const updateValues = (patch: Partial<BookingFormValues>) => {
     setValues((prev) => ({ ...prev, ...patch }));
   };
 
-  const completeDemoBooking = () => {
-    const id = generateDemoBookingReference();
-    setBookingId(id);
-    return id;
+  const clearSubmitError = () => {
+    setSubmitError(null);
   };
 
+  const submitBooking = async (): Promise<BookingConfirmation> => {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await createAndVerifyConsultationBooking(values);
+      setConfirmation(result);
+      void refreshAvailability();
+      return result;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not complete booking.';
+      setSubmitError(msg);
+      void refreshAvailability();
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const restoreConfirmationIfNeeded = useCallback(async (): Promise<BookingConfirmation | null> => {
+    if (confirmation) return confirmation;
+    const saved = loadConfirmationReceipt();
+    if (!saved) return null;
+    try {
+      const loaded = await fetchBookingConfirmation(saved.referenceCode, saved.lookupToken);
+      setConfirmation(loaded);
+      return loaded;
+    } catch {
+      clearConfirmationReceipt();
+      return null;
+    }
+  }, [confirmation]);
+
   const resetBooking = () => {
+    clearConfirmationReceipt();
     setValues(INITIAL_BOOKING_VALUES);
     setStage(1);
-    setBookingId('');
+    setConfirmation(null);
+    setSubmitError(null);
+    void refreshAvailability();
   };
 
   return (
@@ -55,10 +137,19 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       value={{
         stage,
         values,
-        bookingId,
+        confirmation,
+        availability,
+        availabilityStatus,
+        availabilityError,
+        submitting,
+        submitError,
         setStage,
         updateValues,
-        completeDemoBooking,
+        ensureAvailabilityLoaded,
+        refreshAvailability,
+        submitBooking,
+        restoreConfirmationIfNeeded,
+        clearSubmitError,
         resetBooking,
       }}
     >
