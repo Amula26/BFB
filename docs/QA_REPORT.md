@@ -79,7 +79,12 @@ Every page (`/`, `/consulting`, `/courses`, `/about`) was loaded in headless Chr
 
 - **Migrations Applied**: `0006_storage_and_media_assets` (`20261214130541`) and `0007_seed_media_assets_and_backfill_cms` (`20261214130812`) applied cleanly; `get_advisors` (`performance` & `security`) confirms `0` unindexed foreign keys across all new asset FKs.
 - **Storage Buckets Created (`6/6`)**: `brand-assets`, `product-assets`, `founder-assets`, `course-assets`, `interface-assets` (`public: true`), and `documents` (`public: false`).
-- **Storage Binary Upload Status**: `storage.objects` count is currently `0` because `supabase_mcp` does not provide a file-upload tool and `service_role` keys are withheld from AI context; run `node scripts/upload-storage-assets.mjs` with `SUPABASE_SERVICE_ROLE_KEY` to upload the `25` tracked assets and switch `site_settings`/`products`/`founder_profile` URLs to CDN URLs. Local `public/assets/*` and `public/favicon.png` remain intact (`HTTP 200`).
+- **Storage Binary Upload Status**: **Verified Complete (`25 / 25` objects uploaded & serving HTTP `200`):**
+  - `brand-assets` (`3`): `logos/bfb-logo.png`, `social-icons/youtube.svg`, `social-icons/instagram.svg`
+  - `product-assets` (`3`): `build-from-base/app-icon.png` *(also linked as `favicon_asset_id`)*, `camera-app/app-icon.png`, `vethalam/app-icon.webp`
+  - `founder-assets` (`1`): `portraits/founder-raji.png`
+  - `interface-assets` (`18`): `hero/hero-phone.png` + `17` trust/process/nav/founder/lock SVGs (`image/svg+xml`)
+  - Active CMS URLs (`site_settings`, `products`, `founder_profile`) and `ui_copy.mediaBaseMode = 'supabase_storage'` updated cleanly (`29/29` joined UI references checked with `0` remaining `localhost:5173/assets/...` dependencies). Local `public/assets/*` and `public/favicon.png` remain preserved on disk as requested backups.
 - **Route-Scoped Relational Queries Verified**: `shell`, `products (3)` with `icon_asset`, `founder_profile` with `portrait_asset`, `course_workbooks (17)`, and `media_assets (25)` all verified live via `@supabase/supabase-js`.
 - **Security & Auth Verification**:
   - `anon` `POST` on `media_assets`, `product_screenshots`, `course_workbooks`, `footer_links` returned HTTP `401`.
