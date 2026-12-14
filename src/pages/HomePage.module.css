@@ -1,9 +1,9 @@
 .sectionHead {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-8);
 }
 
 @media (min-width: 621px) {
   .sectionHead {
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-12);
   }
 }

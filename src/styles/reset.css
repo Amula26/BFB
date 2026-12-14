@@ -6,6 +6,8 @@
 
 html {
   font-size: 16px;
+  width: 100%;
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-height) + var(--space-4));
@@ -14,7 +16,8 @@ html {
 
 body {
   margin: 0;
-  min-width: 320px;
+  width: 100%;
+  min-width: 0;
   background-color: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-family-base);

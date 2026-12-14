@@ -8,7 +8,7 @@
 
 .intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px;
+  grid-template-columns: minmax(0, 1fr) 88px;
   gap: var(--space-3);
   align-items: center;
   max-width: 980px;
@@ -52,8 +52,8 @@
 }
 
 .portrait {
-  width: 104px;
-  height: 104px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   object-fit: cover;
   justify-self: end;
@@ -162,6 +162,17 @@
 
 .instagram:hover {
   border-color: #d9468d;
+}
+
+@media (min-width: 340px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr) 104px;
+  }
+
+  .portrait {
+    width: 104px;
+    height: 104px;
+  }
 }
 
 @media (min-width: 360px) {

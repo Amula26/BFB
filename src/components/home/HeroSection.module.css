@@ -12,7 +12,7 @@
 
 .headline {
   order: 1;
-  font-size: clamp(22px, 6.4vw, 30px);
+  font-size: clamp(19px, 6.4vw, 30px);
   line-height: 1.1;
   letter-spacing: -0.035em;
   font-weight: 750;

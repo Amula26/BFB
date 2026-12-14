@@ -27,7 +27,7 @@ export interface ProcessStage {
 export const HERO_TRUST_BENEFITS: TrustBenefit[] = [
   { id: 'free', lines: ['Free', 'learning'] },
   { id: 'no-login', lines: ['No login', 'required'] },
-  { id: 'track-progress', lines: ['Login to track', 'learning progress'] },
+  { id: 'track-progress', lines: ['Login only if you', 'want to track progress'] },
 ];
 
 export const UPCOMING_PRODUCTS: ProductItem[] = [

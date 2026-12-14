@@ -9,8 +9,7 @@ export function CourseMetaPills({ lessonCount, topicCount }: CourseMetaPillsProp
   const items = [
     `${lessonCount} lessons`,
     `${topicCount} documented topics`,
-    '17 practical workbooks planned',
-    'Free to explore',
+    '17 practical workbooks',
   ];
 
   return (
