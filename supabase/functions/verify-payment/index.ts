@@ -2,8 +2,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {
   buildCorsHeaders,
   constantTimeEqual,
+  createBookingNotification,
   createServiceClient,
   formatFeeDisplay,
+  formatShortDate,
   formatSlotLabel,
   generateRandomHex,
   getClientIp,
@@ -63,7 +65,7 @@ Deno.serve(async (req: Request) => {
     const { data: booking, error: bookingError } = await supabase
       .from("consultation_bookings")
       .select(
-        "id, reference_code, lookup_token_hash, lookup_token_expires_at, booking_date, slot_time, visitor_name, visitor_email, topic, challenge, goal, reference_url, fee_paise, currency, status, confirmed_at"
+        "id, user_id, reference_code, lookup_token_hash, lookup_token_expires_at, booking_date, slot_time, visitor_name, visitor_email, topic, challenge, goal, reference_url, fee_paise, currency, status, confirmed_at"
       )
       .eq("reference_code", referenceCode)
       .maybeSingle();
@@ -226,9 +228,166 @@ Deno.serve(async (req: Request) => {
       .eq("reference_code", referenceCode)
       .single();
 
+    // Provision consulting profile & issue a single-use post-payment session token ONLY on
+    // initial confirmation (never on replay), and never for admin accounts.
+    let autoLogin: { tokenHash: string; email: string } | null = null;
+    let autoLoginStatus:
+      | "issued"
+      | "already_signed_in"
+      | "otp_required_existing_demo"
+      | "not_eligible" = "not_eligible";
+
+    if (result.outcome === "CONFIRMED") {
+      const visitorEmail = booking.visitor_email.trim().toLowerCase();
+
+      // Check optional caller JWT to see if the user is already signed in with this email
+      let callerUserId: string | null = null;
+      let callerEmail: string | null = null;
+      const authHeader = req.headers.get("authorization") ?? "";
+      const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+      if (bearerMatch?.[1]?.trim()) {
+        const { data: callerRes } = await supabase.auth.getUser(bearerMatch[1].trim());
+        callerUserId = callerRes?.user?.id ?? null;
+        callerEmail = callerRes?.user?.email?.toLowerCase() ?? null;
+      }
+
+      // Check admin accounts so checkout auto-login can never target an admin identity
+      let isAdminEmail = false;
+      const { data: adminRows } = await supabase
+        .from("admin_users")
+        .select("user_id")
+        .eq("is_active", true);
+      for (const adminRow of adminRows ?? []) {
+        const { data: adminUser } = await supabase.auth.admin.getUserById(adminRow.user_id);
+        if (adminUser?.user?.email?.toLowerCase() === visitorEmail) {
+          isAdminEmail = true;
+          break;
+        }
+      }
+
+      if (!isAdminEmail) {
+        let targetUserId: string | null = booking.user_id ?? null;
+        let isNewUser = false;
+
+        if (!targetUserId) {
+          const { data: createdAuth, error: createUserError } =
+            await supabase.auth.admin.createUser({
+              email: visitorEmail,
+              email_confirm: true,
+              user_metadata: { display_name: booking.visitor_name },
+            });
+
+          if (!createUserError && createdAuth?.user) {
+            targetUserId = createdAuth.user.id;
+            isNewUser = true;
+          } else {
+            const { data: existingProfile } = await supabase
+              .from("learner_profiles")
+              .select("user_id")
+              .ilike("email", visitorEmail)
+              .maybeSingle();
+
+            if (existingProfile?.user_id) {
+              targetUserId = existingProfile.user_id;
+            } else {
+              const { data: listed } = await supabase.auth.admin.listUsers({
+                page: 1,
+                perPage: 1000,
+              });
+              const matched = (listed?.users ?? []).find(
+                (u) => u.email?.toLowerCase() === visitorEmail
+              );
+              targetUserId = matched?.id ?? null;
+            }
+          }
+        }
+
+        if (targetUserId) {
+          await supabase
+            .from("consultation_bookings")
+            .update({ user_id: targetUserId })
+            .eq("id", booking.id)
+            .is("user_id", null);
+
+          const { data: existingProf } = await supabase
+            .from("learner_profiles")
+            .select("user_id, display_name")
+            .eq("user_id", targetUserId)
+            .maybeSingle();
+
+          if (!existingProf) {
+            await supabase.from("learner_profiles").upsert(
+              {
+                user_id: targetUserId,
+                email: visitorEmail,
+                display_name: booking.visitor_name,
+              },
+              { onConflict: "user_id" }
+            );
+          } else if (!existingProf.display_name) {
+            await supabase
+              .from("learner_profiles")
+              .update({ display_name: booking.visitor_name })
+              .eq("user_id", targetUserId);
+          }
+
+          if (callerUserId === targetUserId || callerEmail === visitorEmail) {
+            autoLoginStatus = "already_signed_in";
+          } else if (isNewUser || paymentMode !== "demo_verified") {
+            const { data: linkData, error: linkErr } =
+              await supabase.auth.admin.generateLink({
+                type: "magiclink",
+                email: visitorEmail,
+              });
+
+            const hashedToken = linkData?.properties?.hashed_token;
+            if (!linkErr && hashedToken) {
+              autoLogin = { tokenHash: hashedToken, email: visitorEmail };
+              autoLoginStatus = "issued";
+            }
+          } else {
+            // Existing consulting account in zero-cost demo mode requires OTP to unlock past history
+            autoLoginStatus = "otp_required_existing_demo";
+          }
+
+          await createBookingNotification(supabase, {
+            recipientRole: "user",
+            recipientUserId: targetUserId,
+            bookingId: booking.id,
+            notificationType: "booking_confirmed",
+            severity: "success",
+            title: `Booking confirmed · ${booking.reference_code}`,
+            message: `Your 1-on-1 session is scheduled for ${formatShortDate(booking.booking_date)} at ${formatSlotLabel(booking.slot_time)} (IST).`,
+            metadata: {
+              referenceCode: booking.reference_code,
+              bookingDate: booking.booking_date,
+              slotTime: booking.slot_time,
+            },
+          });
+        }
+      }
+
+      await createBookingNotification(supabase, {
+        recipientRole: "admin",
+        bookingId: booking.id,
+        notificationType: "booking_confirmed",
+        severity: "success",
+        title: `New confirmed booking · ${booking.reference_code}`,
+        message: `${booking.visitor_name} booked ${formatShortDate(booking.booking_date)} at ${formatSlotLabel(booking.slot_time)} IST (${formatFeeDisplay(booking.fee_paise, booking.currency)}).`,
+        metadata: {
+          referenceCode: booking.reference_code,
+          bookingDate: booking.booking_date,
+          slotTime: booking.slot_time,
+          visitorName: booking.visitor_name,
+        },
+      });
+    }
+
     return jsonResponse(req, 200, {
       outcome: result.outcome,
       paymentMode,
+      autoLoginStatus,
+      ...(autoLogin ? { autoLogin } : {}),
       booking: confirmedRow
         ? {
             referenceCode: confirmedRow.reference_code,

@@ -15,7 +15,9 @@ import {
   type BookingConfirmation,
   type BookingFormValues,
   type BookingStage,
+  type CreateAndVerifyResult,
 } from '../services/bookingService';
+import { useAuth } from './AuthContext';
 
 const INITIAL_BOOKING_VALUES: BookingFormValues = {
   date: '',
@@ -42,7 +44,7 @@ interface BookingContextValue {
   updateValues: (patch: Partial<BookingFormValues>) => void;
   ensureAvailabilityLoaded: () => void;
   refreshAvailability: () => Promise<void>;
-  submitBooking: () => Promise<BookingConfirmation>;
+  submitBooking: () => Promise<CreateAndVerifyResult>;
   restoreConfirmationIfNeeded: () => Promise<BookingConfirmation | null>;
   clearSubmitError: () => void;
   resetBooking: () => void;
@@ -61,6 +63,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const { session, refreshDashboard } = useAuth();
 
   const refreshAvailability = useCallback(async () => {
     setAvailabilityStatus('loading');
@@ -91,13 +94,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     setSubmitError(null);
   };
 
-  const submitBooking = async (): Promise<BookingConfirmation> => {
+  const submitBooking = async (): Promise<CreateAndVerifyResult> => {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await createAndVerifyConsultationBooking(values);
-      setConfirmation(result);
+      const result = await createAndVerifyConsultationBooking(values, session?.access_token);
+      setConfirmation(result.confirmation);
       void refreshAvailability();
+      void refreshDashboard();
       return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not complete booking.';

@@ -40,7 +40,9 @@ interface SiteContentContextValue {
   consulting: SectionState<ConsultingContentBundle>;
   loadConsulting: () => void;
   courses: SectionState<CoursesContentBundle>;
-  loadCourses: () => void;
+  loadCourses: (courseSlug?: string, force?: boolean) => void;
+  invalidateCoursesCache: () => void;
+  invalidateAllPublicCaches: () => void;
   about: SectionState<AboutContentBundle>;
   loadAbout: () => void;
 }
@@ -138,10 +140,42 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     )();
   }, [consulting.status, consulting.data]);
 
-  const loadCourses = useCallback(() => {
-    if (courses.status === 'ready' && courses.data) return;
-    makeSectionLoader('courses', fetchCoursesContent, setCourses, 'Unable to load course curriculum.')();
-  }, [courses.status, courses.data]);
+  const loadedCourseSlugRef = useRef<string | undefined>(undefined);
+
+  const loadCourses = useCallback(
+    (courseSlug?: string, force = false) => {
+      if (!force && courses.status === 'ready' && courses.data && loadedCourseSlugRef.current === courseSlug) {
+        return;
+      }
+      loadedCourseSlugRef.current = courseSlug;
+      if (force) {
+        delete inFlight.current.courses;
+      }
+      makeSectionLoader(
+        'courses',
+        () => fetchCoursesContent(courseSlug),
+        setCourses,
+        'Unable to load course curriculum.'
+      )();
+    },
+    [courses.status, courses.data]
+  );
+
+  const invalidateCoursesCache = useCallback(() => {
+    loadedCourseSlugRef.current = undefined;
+    delete inFlight.current.courses;
+    setCourses({ data: null, status: 'idle', error: null });
+  }, []);
+
+  const invalidateAllPublicCaches = useCallback(() => {
+    loadedCourseSlugRef.current = undefined;
+    inFlight.current = {};
+    setHome({ data: null, status: 'idle', error: null });
+    setConsulting({ data: null, status: 'idle', error: null });
+    setCourses({ data: null, status: 'idle', error: null });
+    setAbout({ data: null, status: 'idle', error: null });
+    void loadShell();
+  }, [loadShell]);
 
   const loadAbout = useCallback(() => {
     if (about.status === 'ready' && about.data) return;
@@ -161,6 +195,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         loadConsulting,
         courses,
         loadCourses,
+        invalidateCoursesCache,
+        invalidateAllPublicCaches,
         about,
         loadAbout,
       }}
@@ -188,6 +224,7 @@ export function useSiteShellState() {
     status: ctx.shellStatus,
     errorMessage: ctx.shellError,
     reload: ctx.reloadShell,
+    invalidateAllPublicCaches: ctx.invalidateAllPublicCaches,
   };
 }
 
@@ -211,14 +248,23 @@ export function useConsultingContent(): SectionState<ConsultingContentBundle> & 
   return { ...consulting, reload: loadConsulting };
 }
 
-export function useCoursesContent(): SectionState<CoursesContentBundle> & { reload: () => void } {
+export function useCoursesContent(
+  courseSlug?: string
+): SectionState<CoursesContentBundle> & {
+  reload: () => void;
+  invalidateCoursesCache: () => void;
+} {
   const ctx = useContext(SiteContentContext);
   if (!ctx) throw new Error('useCoursesContent must be used inside SiteContentProvider');
-  const { courses, loadCourses } = ctx;
+  const { courses, loadCourses, invalidateCoursesCache } = ctx;
   useEffect(() => {
-    loadCourses();
-  }, [loadCourses]);
-  return { ...courses, reload: loadCourses };
+    loadCourses(courseSlug);
+  }, [loadCourses, courseSlug]);
+  return {
+    ...courses,
+    reload: () => loadCourses(courseSlug, true),
+    invalidateCoursesCache,
+  };
 }
 
 export function useAboutContent(): SectionState<AboutContentBundle> & { reload: () => void } {

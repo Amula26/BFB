@@ -243,3 +243,43 @@ supabase/
 - **Pre-submission disclosure:** Visitor explicitly acknowledges the privacy notice before `create-booking` executes (`privacy_acknowledged_at` recorded in DB).
 - **No PII in URLs, logs, or `localStorage`:** `lookupToken` is sent in the `X-Booking-Token` HTTP header and held only in React memory/router state. Client IPs are never stored in plaintext (only `HMAC-SHA256(IP_HASH_PEPPER, ip)` inside `private.rate_limit_buckets`).
 - **Retention & cleanup:** Expired `pending_payment` holds can be purged after 24 hours; expired rate-limit buckets are pruned periodically; completed/cancelled consultation notes follow a documented deletion/anonymisation schedule upon request (`founder@buildfrombase.com`).
+
+---
+
+## 8. Auth, Open Learning + LMS & Certificate Architecture (`0008_auth_lms_and_certificates_schema`)
+
+- **Supabase Auth (Email OTP):** Passwordless 6-digit email verification via `supabase.auth.signInWithOtp` / `verifyOtp`, enabled in `src/lib/supabaseClient.ts` (`persistSession: true`, `autoRefreshToken: true`).
+- **Desktop Menu Ordering:** `navigation_items` (`placement = 'desktop'`) ordered as `Our Products (1)` -> `Free Course (2)` -> `Consulting (3)` -> `About Me (4)` -> `Login (5)` (`/login`, switches label to `Account` when authenticated); `mobile_bottom` navigation remains untouched.
+- **Database Tables (RLS + `FORCE ROW LEVEL SECURITY`):**
+  - `public.learner_profiles` (`user_id` PK -> `auth.users`, auto-provisioned on signup via `private.handle_new_auth_user()` trigger). Learners can `SELECT`/`UPDATE` only `(select auth.uid()) = user_id`.
+  - `public.course_videos` (`lesson_id`, optional `topic_id`, `slug`, `title`, `video_provider`, `external_video_id`, `duration_seconds`, `sort_order`, `is_free_open`, `is_published`) sized for the ~240 planned curriculum videos; publicly readable when `is_published = true` so anyone can learn openly without logging in.
+  - `public.learner_video_progress` (`user_id`, `video_id`, `watched_seconds`, `completion_percent`, `is_completed`, `completed_at`) isolated per user (`(select auth.uid()) = user_id`).
+  - `public.course_certificates` (`user_id`, `course_slug`, `recipient_name`, `certificate_code`, `total_videos_completed`, `verification_hash`) server-issued only via `service_role`; `authenticated` has `SELECT` only on own rows, and public `/verify/:code` calls `public.verify_certificate(p_certificate_code)` (`SECURITY DEFINER`).
+  - `public.consultation_bookings.user_id` links confirmed/pending bookings to the signed-in visitor verified via inline Email OTP in Step 3 (`create-booking` requires bearer JWT matching `visitorEmail`).
+- **Edge Functions Deployed (`verify_jwt: false`, internal `auth.getUser(jwt)` verification):**
+  - `create-booking` (updated v4): requires verified user JWT matching booking email and saves `user_id`.
+  - `get-workbook-url` (updated v4): requires authenticated learner (`requireAuthenticatedUser`) for published workbooks or founder admin (`requireAdminUser`) for locked workbooks; returns 60s signed URL from private `documents` bucket.
+  - `admin-cms` (updated v4): allowlists `course_videos`, `course_certificates`, and `learner_profiles`.
+  - `learner-dashboard` (`v3`): returns learner profile (`display_name`, `contact_phone`, `contact_note`), configurable booking policy (`cancellation_cutoff_hours`, `max_reschedules_per_booking`), lesson/topic/video progress stats, enriched booking items + payment status + `booking_events` history, and active certificate (`build-from-base-foundations`).
+  - `issue-certificate` (`v2`): server-verifies `100%` completion of all published `course_videos` (`> 0`) and issues a unique `BFB-CERT-YYYYMMDD-XXXXXX` record.
+  - `manage-booking` (`v1`): authenticated user actions `'update_details'`, `'reschedule'`, and `'cancel'`, invoking atomic `private.reschedule_consultation_booking` / `private.cancel_consultation_booking` RPCs and recording `booking_events`.
+  - `manage-progress` (`v1`): authenticated user actions `'set_lesson_status'`, `'toggle_topic'`, `'set_last_position'`, `'reset_lesson'`, and `'reset_all'` against `learner_lesson_progress`, `learner_topic_progress`, and `learner_video_progress`.
+  - `manage-account` (`v1`): authenticated user profile edits (`'update_profile'`) and Email-OTP-reauthenticated account deletion (`'delete_account'`, enforcing JWT `iat` <= 600s, cancelling active upcoming slots, anonymising retained financial booking audit logs, deleting learner progress/profile/certificates, logging `account_deletion_requests`, and calling `auth.admin.deleteUser`).
+
+---
+
+## 9. User-Action-to-Backend Traceability Mapping (`0011`)
+
+| User Component | Action | Target Table(s) | Backend Operation | Auth | Permission & Audit Rule |
+|---|---|---|---|---|---|
+| `CoursesPage` | Browse 17 lessons & 245 topics | `course_lessons`, `course_topics`, `course_videos` | Public `SELECT` query (`contentService`) | Public (`anon`) | Reads `publish_status = 'published'` only |
+| `EmailOtpForm` | Send / Verify Email OTP | `auth.users`, `learner_profiles` | `supabase.auth.signInWithOtp` / `verifyOtp` + `handle_new_auth_user` trigger | Public | Auto-provisions `learner_profiles` row |
+| `BookingFlow` (Step 3) | Create + verify demo booking | `consultation_bookings`, `payment_transactions`, `booking_events` | `create-booking` -> `reserve_consultation_slot` + `verify-payment` -> `confirm_booking_payment` | User JWT | Email must match JWT; `pg_advisory_xact_lock` + `'created'`/`'payment_confirmed'` events |
+| `BookingManagerPanel` | View bookings & timeline | `consultation_bookings`, `payment_transactions`, `booking_events` | `learner-dashboard` (scoped by `user_id`) | User JWT | Returns only caller's `user_id` bookings + `booking_events` |
+| `BookingManagerPanel` | Edit name/topic/notes/link | `consultation_bookings`, `booking_events` | `manage-booking` (`action: 'update_details'`) | User JWT | Validates active topic & status; logs `'details_updated'` event |
+| `BookingManagerPanel` | Reschedule booking slot | `consultation_bookings`, `booking_events` | `manage-booking` (`action: 'reschedule'`) -> `reschedule_consultation_booking` | User JWT | Chronological dual advisory locks + cutoff + reschedule limit check; logs `'rescheduled'` |
+| `BookingManagerPanel` | Cancel eligible booking | `consultation_bookings`, `payment_transactions`, `booking_events` | `manage-booking` (`action: 'cancel'`) -> `cancel_consultation_booking` | User JWT | Enforces cutoff window; sets `'cancelled'` or `'refund_required'`; logs `'cancelled'` |
+| `LessonCard` | Toggle topic / lesson / spot | `learner_topic_progress`, `learner_lesson_progress` | `manage-progress` (`toggle_topic`, `set_lesson_status`, `set_last_position`) | User JWT | Upserts by `(user_id, topic_id/lesson_id)` |
+| `LessonCard` / `AuthOverlayModal` | Restart lesson / Reset all | `learner_lesson_progress`, `learner_topic_progress`, `learner_video_progress` | `manage-progress` (`reset_lesson`, `reset_all`) | User JWT | Deletes only caller's progress; preserves account & bookings |
+| `AccountSettingsPanel` | Update profile details | `learner_profiles` | `manage-account` (`action: 'update_profile'`) | User JWT | Updates `display_name`, `contact_phone`, `contact_note` |
+| `AccountSettingsPanel` | Delete account via fresh OTP | `account_deletion_requests`, `consultation_bookings`, `booking_events`, `learner_*`, `auth.users` | `manage-account` (`action: 'delete_account'`) + `auth.admin.deleteUser` | Fresh OTP JWT (`iat <= 600s`) | Anonymises financial booking audit records, clears PII & progress, logs deletion audit, deletes auth user |

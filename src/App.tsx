@@ -1,13 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthOverlayModal } from './components/auth/AuthOverlayModal';
 import { Footer } from './components/layout/Footer';
 import { Header } from './components/layout/Header';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { AboutPage } from './pages/AboutPage';
+import { AdminBookingsPage } from './pages/AdminBookingsPage';
 import { BookingSuccessPage } from './pages/BookingSuccessPage';
+import { ConsultationAccountPage } from './pages/ConsultationAccountPage';
 import { ConsultingPage } from './pages/ConsultingPage';
 import { CoursesPage } from './pages/CoursesPage';
 import { HomePage } from './pages/HomePage';
+import { AuthProvider } from './state/AuthContext';
 import { BookingProvider } from './state/BookingContext';
 import {
   SiteContentProvider,
@@ -18,9 +22,17 @@ import {
 function RouteScrollThemeAndMetaManager() {
   const { pathname } = useLocation();
   const { shell } = useSiteShellState();
+  const previousPathRef = useRef(pathname);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (previousPathRef.current !== pathname) {
+      previousPathRef.current = pathname;
+      requestAnimationFrame(() => {
+        const mainEl = document.getElementById('main');
+        mainEl?.focus({ preventScroll: true });
+      });
+    }
 
     if (!shell) return;
     const { settings, desktopNav } = shell;
@@ -31,6 +43,10 @@ function RouteScrollThemeAndMetaManager() {
       document.title = `${brand} — ${settings.heroHeadlineLine1} ${settings.heroHeadlineLine2} ${settings.heroHeadlineLine3Prefix} ${settings.heroHighlightPill}`;
     } else if (pathname === '/booking/success') {
       document.title = `${settings.bookingSuccessTitle} — ${brand}`;
+    } else if (pathname === '/account') {
+      document.title = `Consultation Profile — ${brand}`;
+    } else if (pathname.startsWith('/admin')) {
+      document.title = `Founder Admin — ${brand}`;
     } else if (matchedNav) {
       document.title = `${matchedNav.label} — ${brand}`;
     } else {
@@ -69,7 +85,9 @@ function RouteScrollThemeAndMetaManager() {
 }
 
 function ReadyShell() {
+  const { pathname } = useLocation();
   const { settings } = useSiteShell();
+  const isAdminRoute = pathname.startsWith('/admin');
 
   return (
     <>
@@ -78,22 +96,36 @@ function ReadyShell() {
           {settings.uiCopy.skipToContent || 'Skip to content'}
         </a>
 
-        <Header />
+        {!isAdminRoute ? <Header /> : null}
 
-        <main id="main" className="container main-content" tabIndex={-1}>
+        <main
+          id="main"
+          className={isAdminRoute ? undefined : 'container main-content'}
+          tabIndex={-1}
+        >
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/consulting" element={<ConsultingPage />} />
             <Route path="/booking/success" element={<BookingSuccessPage />} />
             <Route path="/courses" element={<CoursesPage />} />
+            <Route path="/courses/:courseSlug" element={<CoursesPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/account" element={<ConsultationAccountPage />} />
+            <Route path="/login" element={<Navigate to="/account" replace />} />
+            <Route path="/admin" element={<AdminBookingsPage initialTab="overview" />} />
+            <Route path="/admin/bookings" element={<AdminBookingsPage initialTab="bookings" />} />
+            <Route path="/admin/availability" element={<AdminBookingsPage initialTab="availability" />} />
+            <Route path="/admin/courses" element={<AdminBookingsPage initialTab="courses" />} />
+            <Route path="/admin/pages" element={<AdminBookingsPage initialTab="pages" />} />
+            <Route path="/admin/profile" element={<AdminBookingsPage initialTab="account" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
 
-        <Footer />
+        {!isAdminRoute ? <Footer /> : null}
       </div>
       <MobileBottomNav />
+      <AuthOverlayModal />
     </>
   );
 }
@@ -170,10 +202,12 @@ function AppShell() {
 export function App() {
   return (
     <BrowserRouter>
-      <SiteContentProvider>
-        <RouteScrollThemeAndMetaManager />
-        <AppShell />
-      </SiteContentProvider>
+      <AuthProvider>
+        <SiteContentProvider>
+          <RouteScrollThemeAndMetaManager />
+          <AppShell />
+        </SiteContentProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

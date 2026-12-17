@@ -45,6 +45,9 @@ function BottomNavIcon({ id }: { id: NavKey }) {
 export function MobileBottomNav() {
   const { pathname } = useLocation();
   const { mobileNav, settings } = useSiteShell();
+  if (pathname.startsWith('/admin')) {
+    return null;
+  }
   const useStorage = settings.uiCopy.mediaBaseMode === 'supabase_storage';
   const isConsultingActive = pathname === '/consulting' || pathname === '/booking/success';
 

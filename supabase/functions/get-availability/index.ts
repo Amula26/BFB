@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
         .select("booking_date, slot_time, status")
         .gte("booking_date", minDate)
         .lte("booking_date", maxDate)
-        .in("status", ["pending_payment", "confirmed"]),
+        .in("status", ["pending_payment", "confirmed", "rescheduled"]),
     ]);
 
     if (rulesRes.error || overridesRes.error || bookingsRes.error) {

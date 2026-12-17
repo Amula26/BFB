@@ -11,8 +11,17 @@ if (!supabaseUrl || !supabasePublishableKey) {
 
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
   auth: {
-    persistSession: false,
-    autoRefreshToken: false,
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
+
+export const adminSupabase = createClient(supabaseUrl, supabasePublishableKey, {
+  auth: {
+    storageKey: 'bfb-founder-admin-auth',
+    persistSession: true,
+    autoRefreshToken: true,
     detectSessionInUrl: false,
   },
 });
@@ -33,12 +42,14 @@ export async function invokeEdgeFunction<TResponse>(
   functionName: string,
   options: {
     method?: 'GET' | 'POST';
-    body?: Record<string, unknown>;
+    body?: Record<string, unknown> | FormData;
     query?: Record<string, string | undefined>;
+    bearerToken?: string;
   } = {}
 ): Promise<TResponse> {
-  const { method = 'POST', body, query } = options;
+  const { method = 'POST', body, query, bearerToken } = options;
   const url = new URL(`${supabaseUrl}/functions/v1/${functionName}`);
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -52,9 +63,10 @@ export async function invokeEdgeFunction<TResponse>(
     method,
     headers: {
       apikey: supabasePublishableKey,
-      ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
+      ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+      ...(method === 'POST' && !isFormData ? { 'Content-Type': 'application/json' } : {}),
     },
-    ...(method === 'POST' && body ? { body: JSON.stringify(body) } : {}),
+    ...(method === 'POST' && body ? { body: isFormData ? body : JSON.stringify(body) } : {}),
   });
 
   const data = (await response.json().catch(() => ({}))) as {

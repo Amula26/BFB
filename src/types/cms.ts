@@ -1,4 +1,4 @@
-export type NavKey = 'home' | 'consulting' | 'courses' | 'about';
+export type NavKey = 'home' | 'consulting' | 'courses' | 'about' | 'login';
 export type SocialPlatformKey = 'youtube' | 'instagram';
 export type TrustBenefitKey = 'free' | 'no-login' | 'track-progress';
 export type ProcessStageKey =
@@ -70,6 +70,35 @@ export interface UiCopyMap {
   courseOverviewAria: string;
   courseLessonsUnit: string;
   courseTopicsUnit: string;
+  navAccountLabel?: string;
+  loginTitle?: string;
+  loginLead?: string;
+  loginEmailLabel?: string;
+  loginEmailPlaceholder?: string;
+  loginSendOtpBtn?: string;
+  loginSendingOtpBtn?: string;
+  loginOtpTitle?: string;
+  loginOtpLabel?: string;
+  loginOtpPlaceholder?: string;
+  loginVerifyOtpBtn?: string;
+  loginVerifyingOtpBtn?: string;
+  loginResendOtpBtn?: string;
+  loginOtpSentHint?: string;
+  loginOtpSentPrefix?: string;
+  loginResendLimitText?: string;
+  loginMaxResends?: number;
+  accountTitle?: string;
+  accountSignOutBtn?: string;
+  accountDisplayNameLabel?: string;
+  accountSaveProfileBtn?: string;
+  accountProgressHeading?: string;
+  accountWorkbooksHeading?: string;
+  accountBookingsHeading?: string;
+  accountCertHeading?: string;
+  bookingAuthTitle?: string;
+  bookingAuthLead?: string;
+  bookingAuthVerifiedPrefix?: string;
+  bookingAuthSwitchLink?: string;
 }
 
 export interface SiteSettings {
@@ -209,11 +238,23 @@ export interface FounderSocialProfile {
   iconAsset: MediaAssetRef | null;
 }
 
+export interface PublicCourseSummary {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  thumbnailAsset: MediaAssetRef | null;
+  sortOrder: number;
+  isLocked: boolean;
+}
+
 export interface CurriculumTopic {
   id: number;
   topicNumber: number;
   title: string;
   isLocked: boolean;
+  contentMarkdown?: string;
+  mediaAsset?: MediaAssetRef | null;
 }
 
 export interface CourseWorkbookInfo {
@@ -223,8 +264,23 @@ export interface CourseWorkbookInfo {
   availabilityState: 'coming_soon' | 'published';
 }
 
+export interface CourseVideoItem {
+  id: number;
+  lessonId: number;
+  topicId: number | null;
+  slug: string;
+  title: string;
+  description: string;
+  videoProvider: 'youtube' | 'cloudflare_stream' | 'bunny' | 'external_embed';
+  externalVideoId: string;
+  durationSeconds: number;
+  sortOrder: number;
+  isFreeOpen: boolean;
+}
+
 export interface CurriculumLesson {
   id: number;
+  courseId: number;
   slug: string | null;
   lessonNumber: number;
   title: string;
@@ -232,9 +288,11 @@ export interface CurriculumLesson {
   isLocked: boolean;
   statusLabel: string;
   hasWorkbook: boolean;
+  topicCount: number;
   thumbnailAsset: MediaAssetRef | null;
   workbook: CourseWorkbookInfo | null;
   topics: CurriculumTopic[];
+  videos: CourseVideoItem[];
 }
 
 export interface ShellConfigBundle {
@@ -258,9 +316,13 @@ export interface ConsultingContentBundle {
 }
 
 export interface CoursesContentBundle {
+  courses: PublicCourseSummary[];
+  selectedCourse: PublicCourseSummary | null;
+  requestedCourseUnavailable: boolean;
   curriculumLessons: CurriculumLesson[];
   totalTopicsCount: number;
   plannedWorkbooksCount: number;
+  publishedVideosCount: number;
 }
 
 export interface AboutContentBundle {

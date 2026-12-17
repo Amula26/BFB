@@ -1,0 +1,191 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filterPill {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.025);
+  color: var(--color-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filterPillActive {
+  border-color: rgba(230, 0, 20, 0.55);
+  background-color: rgba(230, 0, 20, 0.12);
+  color: #ffffff;
+}
+
+.card {
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: rgba(255, 255, 255, 0.02);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cardTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.refCode {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.dateSlot {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+
+.pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.statusPill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-transform: capitalize;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--color-text-secondary);
+}
+
+.statusConfirmed {
+  border-color: rgba(34, 197, 94, 0.45);
+  background-color: rgba(34, 197, 94, 0.1);
+  color: #86efac;
+}
+
+.statusRescheduled {
+  border-color: rgba(59, 130, 246, 0.45);
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #93c5fd;
+}
+
+.statusCancelled {
+  border-color: rgba(230, 0, 20, 0.4);
+  background-color: rgba(230, 0, 20, 0.1);
+  color: #ff9ba5;
+}
+
+.metaLine {
+  font-size: 12.5px;
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.actionBtn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actionBtn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.actionDanger {
+  border-color: rgba(230, 0, 20, 0.4);
+  color: #ff9ba5;
+}
+
+.panelBox {
+  margin-top: 8px;
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.detailGrid {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+
+.eventList {
+  margin-top: 6px;
+  padding-left: 14px;
+  border-left: 2px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.policyNote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.errorText {
+  margin: 0;
+  font-size: 12.5px;
+  color: #ff8a96;
+  font-weight: 600;
+}
+
+.successText {
+  margin: 0;
+  font-size: 12.5px;
+  color: #86efac;
+  font-weight: 600;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.inlineLink {
+  color: #ffffff;
+  font-weight: 650;
+  text-decoration: underline;
+}

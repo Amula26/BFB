@@ -21,7 +21,10 @@ const WRITABLE_TABLES = new Set([
   "founder_social_profiles",
   "course_lessons",
   "course_topics",
+  "course_videos",
   "course_workbooks",
+  "course_certificates",
+  "learner_profiles",
   "footer_links",
   "media_assets",
 ]);

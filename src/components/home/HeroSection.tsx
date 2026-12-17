@@ -23,9 +23,11 @@ function TrustBenefitIcon({ id }: { id: TrustBenefitKey }) {
 
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M8 37V11M8 37h33" />
-      <path d="m13 31 9-9 7 5 11-14" />
-      <path d="M32 13h8v8" />
+      <ellipse cx="24" cy="14" rx="12" ry="4.5" />
+      <path d="M12 14v20c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V14" />
+      <path d="M12 21c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5" />
+      <path d="M12 28c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5" />
+      <path d="M13 40 35 8" />
     </svg>
   );
 }

@@ -5,11 +5,103 @@
 
 .curriculumHeader {
   margin: var(--space-3) 0 var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filterToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--space-4);
+}
+
+.searchControl {
+  flex: 1 1 240px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-strong);
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.searchControl::placeholder {
+  color: #8e8e98;
+}
+
+.filterPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterChip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.filterChipActive {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  color: var(--color-text);
 }
 
 .curriculumList {
   border-top: 1px solid #343438;
   margin-bottom: var(--space-8);
+}
+
+.courseSwitcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--space-4);
+}
+
+.coursePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-subtle);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.coursePillActive {
+  border-color: var(--color-brand);
+  background-color: rgba(229, 9, 20, 0.14);
+  color: var(--color-text);
+}
+
+.lockedBanner {
+  padding: 12px 16px;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(229, 9, 20, 0.35);
+  background-color: rgba(229, 9, 20, 0.08);
+  color: #ff99a3;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 
 @media (min-width: 621px) {

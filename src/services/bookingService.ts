@@ -1,4 +1,4 @@
-import { invokeEdgeFunction } from '../lib/supabaseClient';
+import { invokeEdgeFunction, supabase } from '../lib/supabaseClient';
 
 export interface BookingFormValues {
   date: string;
@@ -86,7 +86,22 @@ interface CreateBookingResponse {
 interface VerifyPaymentResponse {
   outcome: string;
   paymentMode: string;
+  autoLoginStatus?:
+    | 'issued'
+    | 'already_signed_in'
+    | 'otp_required_existing_demo'
+    | 'not_eligible';
+  autoLogin?: {
+    tokenHash: string;
+    email: string;
+  };
   booking: BookingConfirmation | null;
+}
+
+export interface CreateAndVerifyResult {
+  confirmation: BookingConfirmation;
+  autoSignedIn: boolean;
+  autoLoginStatus?: VerifyPaymentResponse['autoLoginStatus'];
 }
 
 interface LookupConfirmationResponse {
@@ -181,10 +196,12 @@ export async function fetchAvailability(): Promise<AvailabilityResponse> {
 }
 
 export async function createAndVerifyConsultationBooking(
-  values: BookingFormValues
-): Promise<BookingConfirmation> {
+  values: BookingFormValues,
+  accessToken?: string
+): Promise<CreateAndVerifyResult> {
   const created = await invokeEdgeFunction<CreateBookingResponse>('create-booking', {
     method: 'POST',
+    bearerToken: accessToken,
     body: {
       bookingDate: values.date,
       slotTime: values.time,
@@ -206,6 +223,7 @@ export async function createAndVerifyConsultationBooking(
 
   const verified = await invokeEdgeFunction<VerifyPaymentResponse>('verify-payment', {
     method: 'POST',
+    bearerToken: accessToken,
     body: {
       referenceCode: created.referenceCode,
       lookupToken: created.lookupToken,
@@ -218,7 +236,23 @@ export async function createAndVerifyConsultationBooking(
   }
 
   saveConfirmationReceipt(created.referenceCode, created.lookupToken);
-  return verified.booking;
+
+  let autoSignedIn = Boolean(accessToken && verified.autoLoginStatus === 'already_signed_in');
+  if (verified.autoLogin?.tokenHash) {
+    const { data, error } = await supabase.auth.verifyOtp({
+      token_hash: verified.autoLogin.tokenHash,
+      type: 'magiclink',
+    });
+    if (!error && data?.session) {
+      autoSignedIn = true;
+    }
+  }
+
+  return {
+    confirmation: verified.booking,
+    autoSignedIn,
+    autoLoginStatus: verified.autoLoginStatus,
+  };
 }
 
 export async function fetchBookingConfirmation(

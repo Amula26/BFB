@@ -90,3 +90,26 @@ Every page (`/`, `/consulting`, `/courses`, `/about`) was loaded in headless Chr
   - `anon` `POST` on `media_assets`, `product_screenshots`, `course_workbooks`, `footer_links` returned HTTP `401`.
   - `admin-media-upload` (no token & forged token) -> HTTP `401`; `admin-cms` (no token) -> HTTP `401`; `get-workbook-url` (locked `workbook-lesson-01`) -> HTTP `403`; private `documents` public path -> HTTP `400`.
 - **Typecheck & Build**: `tsc -b --noEmit` and `vite build` exited `0` (`dist/index.html` + bundled Inter fonts built in `1.66s`).
+
+### Migration `0008` Auth, Centered 5-Item Desktop Nav & Open-Learning LMS Verification (2026-12-14)
+
+- **Migration & Advisors**: Applied `0008_auth_lms_and_certificates_schema` (`auth_lms_and_certificates_schema`) to `qoizqgeidjzdnoqxmrvk`; Supabase `get_advisors` (`security` & `performance`) confirmed zero unindexed FKs and zero `multiple_permissive_policies` warnings across `learner_profiles`, `course_videos`, `learner_video_progress`, `course_certificates`, and `consultation_bookings`.
+- **Edge Functions Deployed & Active**: `create-booking` (`v4`), `admin-cms` (`v4`), `get-workbook-url` (`v4`), `learner-dashboard` (`v1`), `issue-certificate` (`v1`).
+- **Live Security, RLS & Route Checks (HTTP + REST + Edge Functions)**:
+  - Vite routes (`/`, `/consulting`, `/courses`, `/about`, `/login`, `/verify`): all HTTP `200`.
+  - Desktop `navigation_items`: `Our Products (1) -> Free Course (2) -> Consulting (3) -> About Me (4) -> Login (5)`; `mobile_bottom` (`home, consulting, courses, about`) untouched.
+  - `create-booking`, `learner-dashboard`, `issue-certificate`, `admin-cms` without bearer JWT -> HTTP `401 UNAUTHORIZED`; `get-workbook-url` on locked workbook -> HTTP `403 WORKBOOK_LOCKED`.
+  - Anonymous REST requests on `learner_profiles`, `learner_video_progress`, `course_certificates`, `consultation_bookings` -> all HTTP `401`; public `verify_certificate` RPC -> HTTP `200`.
+- **Typecheck & Build (Post-Edit)**: `tsc -b --noEmit` and `vite build` exited `0` (`dist/index.html` + bundled Inter fonts built cleanly in `4.08s`).
+
+### Migration `0011` User Lifecycle, Booking Management, Learning Controls & OTP Account Deletion (2026-12-15)
+
+- **Migration & Advisors**: Applied `0011_user_lifecycle_booking_and_progress` (`user_lifecycle_booking_and_progress`) to `qoizqgeidjzdnoqxmrvk`; `get_advisors` (`security` & `performance`) confirmed zero unindexed foreign keys and zero permissive-policy warnings across `booking_events`, `learner_lesson_progress`, `learner_topic_progress`, and `account_deletion_requests`.
+- **Edge Functions Deployed & Active**: `get-availability` (`v4`), `create-booking` (`v5`), `learner-dashboard` (`v3`), `issue-certificate` (`v2`), `manage-booking` (`v1`), `manage-progress` (`v1`), `manage-account` (`v1`).
+- **Live Security, RLS & Route Checks**:
+  - Vite routes (`/`, `/consulting`, `/courses`, `/about`, `/verify`): all HTTP `200`; `get-availability` HTTP `200` (`10` days); public `course_lessons` (`17`) & `course_topics` (`245`) readable anonymously.
+  - Unauthenticated calls to `manage-booking`, `manage-progress`, `manage-account`, `learner-dashboard`, `create-booking`: all HTTP `401 UNAUTHORIZED`.
+  - Anonymous REST requests to `booking_events`, `learner_lesson_progress`, `learner_topic_progress`, `account_deletion_requests`, `learner_profiles`, `consultation_bookings`: all HTTP `401`.
+- **Transactional PostgreSQL Journey Assertions (Rolled Back Cleanly)**:
+  - Verified concurrent double-booking block (`unique_violation`) during `private.reschedule_consultation_booking`, valid reschedule (`status = 'rescheduled'`, `reschedule_count = 1`), valid cancellation (`status = 'cancelled'`, `cancelled_by = 'user'`), `booking_events` audit entries, and `authenticated` cross-user RLS isolation across `learner_lesson_progress` & `consultation_bookings`.
+- **Typecheck & Build**: `tsc -b --noEmit` and `vite build` exited `0` (`dist/index.html` + `471.69 kB` bundle built cleanly in `1.92s`).

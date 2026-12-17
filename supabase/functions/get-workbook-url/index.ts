@@ -4,6 +4,7 @@ import {
   createServiceClient,
   jsonResponse,
   requireAdminUser,
+  requireAuthenticatedUser,
 } from "../_shared/common.ts";
 
 interface WorkbookRequest {
@@ -72,13 +73,21 @@ Deno.serve(async (req: Request) => {
       mime_type: string;
     } | null;
 
-    const isPubliclyReleased =
+    const isPublishedForLearners =
       workbook.availability_state === "published" &&
       lesson.is_locked === false &&
       lesson.is_active === true &&
       lesson.publish_status === "published";
 
-    if (!isPubliclyReleased) {
+    if (isPublishedForLearners) {
+      const learnerAuth = await requireAuthenticatedUser(req, supabase);
+      if (!learnerAuth.ok) {
+        return jsonResponse(req, 401, {
+          error: "LOGIN_REQUIRED_FOR_WORKBOOK",
+          message: "Please sign in with your email to download course workbooks.",
+        });
+      }
+    } else {
       // Allow preview only for authenticated founder admins
       const adminAuth = await requireAdminUser(req, supabase);
       if (!adminAuth.ok) {

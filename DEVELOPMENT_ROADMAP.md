@@ -35,12 +35,13 @@ This document tracks the 9-stage product engineering roadmap for **Build From BA
 - [x] Enforced `RLS` + `FORCE ROW LEVEL SECURITY` on all 20 `public` tables, atomic slot locking (`reserve_consultation_slot` + `confirm_booking_payment`), and `service_role`-only transactional RPC wrappers.
 
 ### 3. Backend Implementation — **Complete (Phase 2)**
-- [x] Deployed `get-availability`, `create-booking`, `verify-payment`, `get-booking-confirmation`, and `payment-webhook` Edge Functions (`verify_jwt: false` for `sb_publishable_...` / webhook compatibility).
-- [x] Implemented IST (`Asia/Kolkata`) date-window availability, stale hold cleanup, rate-limit hashing, constant-time lookup-token verification, and dual-mode `demo_verified` / Razorpay architecture.
+- [x] Deployed `get-availability`, `create-booking`, `verify-payment`, `get-booking-confirmation`, `payment-webhook`, `admin-media-upload`, `admin-cms`, `get-workbook-url`, `learner-dashboard`, `issue-certificate`, `manage-booking`, `manage-progress`, and `manage-account` Edge Functions (`verify_jwt: false` with internal JWT/admin verification).
+- [x] Implemented IST (`Asia/Kolkata`) date-window availability, stale hold cleanup, rate-limit hashing, constant-time lookup-token verification, Supabase Storage CMS assets (`0006`–`0007`), Auth Email OTP + LMS/Certificates (`0008`), and full user booking reschedule/cancel/edit, lesson/topic progress tracking/reset, and Email-OTP-verified account deletion (`0011`).
 
 ### 4. Frontend / Backend Integration — **Complete (Phase 3)**
-- [x] Added `src/lib/supabaseClient.ts`, `src/types/cms.ts`, `src/services/contentService.ts`, and `src/state/SiteContentContext.tsx`.
+- [x] Added `src/lib/supabaseClient.ts`, `src/types/cms.ts`, `src/services/contentService.ts`, `src/services/lmsService.ts`, `src/state/AuthContext.tsx`, and `src/state/SiteContentContext.tsx`.
 - [x] Replaced all static `src/data/*` content across Header, DesktopNav, MobileBottomNav, SocialLinks, Footer, HomePage, CoursesPage, AboutPage, ConsultingPage, BookingFlow, BookingSummary, and BookingSuccessPage with live Supabase queries and Edge Function calls.
+- [x] Added centered 5-item desktop navigation (`Our Products -> Free Course -> Consulting -> About Me -> Login`), `/login` Email OTP & LMS account dashboard, Step 3 inline Email OTP verification during booking, and `/verify/:code` certificate lookup.
 - [x] Preserved clear demo-payment disclosures (`demo_verified`) until live Razorpay credentials are configured.
 
 ### 5. Security and Testing — **In Progress (Phase 3)**

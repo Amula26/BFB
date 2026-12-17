@@ -2,12 +2,14 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EdgeFunctionError } from '../../lib/supabaseClient';
 import {
+  formatBookingDate,
   validateBookingDetails,
   type AvailabilitySlot,
   type BookingDetailsErrors,
   type BookingStage,
 } from '../../services/bookingService';
 import { useBooking } from '../../state/BookingContext';
+import { useAuth } from '../../state/AuthContext';
 import { useConsultingContent, useSiteShell } from '../../state/SiteContentContext';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
@@ -16,7 +18,12 @@ import { Stepper } from '../ui/Stepper';
 import { TimeSlotSelector } from './TimeSlotSelector';
 import styles from './BookingFlow.module.css';
 
-export function BookingFlow() {
+interface BookingFlowProps {
+  embeddedInModal?: boolean;
+  onClose?: () => void;
+}
+
+export function BookingFlow({ embeddedInModal = false, onClose }: BookingFlowProps) {
   const navigate = useNavigate();
   const flowCardRef = useRef<HTMLElement>(null);
   const { settings } = useSiteShell();
@@ -38,12 +45,28 @@ export function BookingFlow() {
   } = useBooking();
 
   const [detailsErrors, setDetailsErrors] = useState<BookingDetailsErrors>({});
+  const [step1Error, setStep1Error] = useState('');
+  const [customDateOpen, setCustomDateOpen] = useState(false);
   const [agreeChecked, setAgreeChecked] = useState(false);
   const [agreeError, setAgreeError] = useState('');
+  const { isAuthenticated, user, signOut } = useAuth();
+
+  const normalizedBookingEmail = values.email.trim().toLowerCase();
+  const isDifferentSignedInEmail =
+    isAuthenticated &&
+    Boolean(user?.email) &&
+    Boolean(normalizedBookingEmail) &&
+    user!.email!.toLowerCase() !== normalizedBookingEmail;
 
   const copy = settings.uiCopy;
   const dateBounds = availability?.dateBounds;
   const sessionMeta = availability?.sessionMeta;
+
+  const quickDates = useMemo(() => {
+    return (availability?.availableDates ?? [])
+      .filter((d) => d.availableCount > 0)
+      .slice(0, 6);
+  }, [availability]);
 
   const slotsForSelectedDate: AvailabilitySlot[] = useMemo(() => {
     if (!availability) return [];
@@ -78,6 +101,7 @@ export function BookingFlow() {
   const goToStage = (nextStage: BookingStage) => {
     clearSubmitError();
     setStage(nextStage);
+    if (embeddedInModal) return;
     requestAnimationFrame(() => {
       const el = flowCardRef.current;
       if (!el) return;
@@ -89,11 +113,19 @@ export function BookingFlow() {
   };
 
   const handleDateChange = (nextDate: string) => {
+    setStep1Error('');
     updateValues({ date: nextDate, time: '' });
   };
 
   const handleStep1Continue = () => {
-    if (!values.date || !values.time) return;
+    if (!values.date || !values.time) {
+      setStep1Error('Choose a preferred date and available time slot to continue.');
+      if (!values.date) {
+        document.getElementById('bookingDate')?.focus();
+      }
+      return;
+    }
+    setStep1Error('');
     goToStage(2);
   };
 
@@ -124,6 +156,10 @@ export function BookingFlow() {
   };
 
   const handleStep3Complete = async () => {
+    if (isDifferentSignedInEmail) {
+      return;
+    }
+
     if (!agreeChecked) {
       setAgreeError(copy.bookingAgreeRequiredError);
       document.getElementById('bookingAgree')?.focus();
@@ -132,8 +168,15 @@ export function BookingFlow() {
     setAgreeError('');
 
     try {
-      await submitBooking();
-      navigate('/booking/success');
+      const result = await submitBooking();
+      onClose?.();
+      if (result.autoSignedIn) {
+        navigate('/account', {
+          state: { justBookedRef: result.confirmation.referenceCode },
+        });
+      } else {
+        navigate('/booking/success');
+      }
     } catch (err) {
       if (
         err instanceof EdgeFunctionError &&
@@ -147,7 +190,7 @@ export function BookingFlow() {
   return (
     <section
       ref={flowCardRef}
-      className={styles.flowCard}
+      className={embeddedInModal ? styles.flowEmbedded : styles.flowCard}
       aria-label="Consultation booking steps"
     >
       <Stepper steps={consultingData.bookingSteps} currentStep={stage} />
@@ -167,23 +210,61 @@ export function BookingFlow() {
         <div>
           <h3 className={styles.stepTitle}>{settings.consultingStep1Title}</h3>
 
-          <FormField
-            id="bookingDate"
-            label={settings.consultingDateLabel}
-            helpText={settings.consultingDateHelp}
-          >
-            {(props) => (
-              <input
-                {...props}
-                type="date"
-                min={dateBounds?.min}
-                max={dateBounds?.max}
-                disabled={availabilityStatus === 'loading' || !dateBounds}
-                value={values.date}
-                onChange={(e) => handleDateChange(e.target.value)}
-              />
-            )}
-          </FormField>
+          {quickDates.length > 0 ? (
+            <div className={styles.quickDatesWrap}>
+              <div className={styles.quickDatesTop}>
+                <span className={styles.quickDatesLabel}>Available dates</span>
+                <button
+                  type="button"
+                  className={styles.toggleCustomDateBtn}
+                  onClick={() => setCustomDateOpen((v) => !v)}
+                >
+                  {customDateOpen ? 'Hide calendar' : 'Choose another date'}
+                </button>
+              </div>
+              <div className={styles.quickDatesRow} role="group" aria-label="Next open dates">
+                {quickDates.map((d) => {
+                  const isActive = values.date === d.date;
+                  return (
+                    <button
+                      key={d.date}
+                      type="button"
+                      aria-pressed={isActive}
+                      className={`${styles.quickDateChip} ${
+                        isActive ? styles.quickDateChipActive : ''
+                      }`}
+                      onClick={() => handleDateChange(d.date)}
+                    >
+                      <span>{formatBookingDate(d.date, false)}</span>
+                      <span className={styles.quickDateMeta}>
+                        {d.availableCount} {d.availableCount === 1 ? 'slot' : 'slots'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {customDateOpen || quickDates.length === 0 ? (
+            <FormField
+              id="bookingDate"
+              label={settings.consultingDateLabel}
+              helpText={settings.consultingDateHelp}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="date"
+                  min={dateBounds?.min}
+                  max={dateBounds?.max}
+                  disabled={availabilityStatus === 'loading' || !dateBounds}
+                  value={values.date}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                />
+              )}
+            </FormField>
+          ) : null}
 
           <TimeSlotSelector
             heading={settings.consultingSlotsHeading}
@@ -193,13 +274,22 @@ export function BookingFlow() {
             loading={availabilityStatus === 'loading'}
             disabled={!values.date || availabilityStatus !== 'ready'}
             uiCopy={copy}
-            onSelect={(slot) => updateValues({ time: slot })}
+            onSelect={(slot) => {
+              setStep1Error('');
+              updateValues({ time: slot });
+            }}
           />
+
+          {step1Error ? (
+            <p className={styles.agreeError} role="alert" style={{ marginBottom: '12px' }}>
+              {step1Error}
+            </p>
+          ) : null}
 
           <Button
             variant="primary"
             fullWidth
-            disabled={!values.date || !values.time || availabilityStatus !== 'ready'}
+            disabled={availabilityStatus === 'loading'}
             onClick={handleStep1Continue}
           >
             {settings.consultingStep1Cta}
@@ -209,6 +299,20 @@ export function BookingFlow() {
 
       {stage === 2 ? (
         <form onSubmit={handleStep2Submit} noValidate>
+          <div className={styles.selectedSessionBar}>
+            <span>
+              <strong>Selected:</strong> {formatBookingDate(values.date, true)} · {values.time}{' '}
+              (IST)
+            </span>
+            <button
+              type="button"
+              className={styles.changeSlotBtn}
+              onClick={() => goToStage(1)}
+            >
+              Change slot
+            </button>
+          </div>
+
           <h3 className={styles.stepTitle}>{settings.consultingStep2Title}</h3>
           <p className={styles.stepIntro}>{settings.consultingStep2Intro}</p>
 
@@ -358,6 +462,19 @@ export function BookingFlow() {
 
       {stage === 3 ? (
         <div>
+          <div className={styles.selectedSessionBar}>
+            <span>
+              <strong>Session:</strong> {formatBookingDate(values.date, true)} · {values.time} (IST)
+            </span>
+            <button
+              type="button"
+              className={styles.changeSlotBtn}
+              onClick={() => goToStage(1)}
+            >
+              Change slot
+            </button>
+          </div>
+
           <h3 className={styles.stepTitle}>{settings.consultingStep3Title}</h3>
 
           <div className={styles.summaryList}>
@@ -375,9 +492,31 @@ export function BookingFlow() {
             {settings.consultingDemoBanner}
           </div>
 
+          {isDifferentSignedInEmail ? (
+            <div className={styles.agreeError} role="alert" style={{ marginBottom: '12px' }}>
+              <p style={{ margin: '0 0 8px' }}>
+                You are currently signed in as <strong>{user?.email}</strong>, while this booking uses{' '}
+                <strong>{values.email}</strong>.
+              </p>
+              <Button variant="secondary" onClick={() => void signOut()}>
+                Sign out to book with {values.email}
+              </Button>
+            </div>
+          ) : (
+            <div className={styles.demoBanner} role="note">
+              Your Consultation Profile opens automatically for <strong>{values.email}</strong> as
+              soon as payment is verified. On future visits, sign in with a 6-digit email code.
+            </div>
+          )}
+
           {submitError ? (
             <div className={styles.agreeError} role="alert" style={{ marginBottom: '12px' }}>
-              {submitError}
+              <p style={{ margin: '0 0 8px' }}>{submitError}</p>
+              {!values.time ? (
+                <Button variant="secondary" onClick={() => goToStage(1)}>
+                  Pick another time slot
+                </Button>
+              ) : null}
             </div>
           ) : null}
 
@@ -408,7 +547,11 @@ export function BookingFlow() {
             <Button variant="secondary" disabled={submitting} onClick={() => goToStage(2)}>
               {copy.bookingBackBtn}
             </Button>
-            <Button variant="primary" disabled={submitting} onClick={() => void handleStep3Complete()}>
+            <Button
+              variant="primary"
+              disabled={submitting || isDifferentSignedInEmail}
+              onClick={() => void handleStep3Complete()}
+            >
               {submitting
                 ? copy.bookingConfirmingBtn
                 : `${settings.consultingConfirmCtaPrefix} · ${sessionMeta?.feeDisplay ?? ''}`}

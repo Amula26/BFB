@@ -90,11 +90,14 @@ export function BookingSuccessPage() {
         </div>
 
         <div className={styles.actions}>
-          <Button variant="primary" to="/">
-            {copy.successHomeBtn}
+          <Button variant="primary" to="/account">
+            View Profile &amp; Bookings
           </Button>
           <Button variant="secondary" onClick={handleBookAnother}>
             {copy.successBookAnotherBtn}
+          </Button>
+          <Button variant="quiet" to="/">
+            {copy.successHomeBtn}
           </Button>
         </div>
       </section>

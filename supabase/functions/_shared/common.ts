@@ -238,10 +238,64 @@ export function formatFeeDisplay(feePaise: number, currency = "INR"): string {
   return `${currency} ${major}`;
 }
 
-export async function requireAdminUser(
+export function formatShortDate(dateStr: string): string {
+  const parsed = new Date(`${dateStr}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString("en-IN", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
+export async function createBookingNotification(
+  supabase: SupabaseClient,
+  params: {
+    recipientRole: "admin" | "user";
+    recipientUserId?: string | null;
+    bookingId: number;
+    notificationType:
+      | "booking_confirmed"
+      | "booking_cancelled"
+      | "reschedule_proposed"
+      | "reschedule_accepted"
+      | "reschedule_declined"
+      | "reschedule_countered"
+      | "reschedule_withdrawn"
+      | "refund_initiated"
+      | "refund_completed"
+      | "session_completed";
+    severity?: "info" | "success" | "warning" | "danger";
+    title: string;
+    message: string;
+    metadata?: Record<string, unknown>;
+  }
+): Promise<void> {
+  if (params.recipientRole === "user" && !params.recipientUserId) {
+    return;
+  }
+  await supabase.from("booking_notifications").insert({
+    recipient_role: params.recipientRole,
+    recipient_user_id: params.recipientRole === "user" ? params.recipientUserId ?? null : null,
+    booking_id: params.bookingId,
+    notification_type: params.notificationType,
+    severity: params.severity ?? "info",
+    title: params.title.slice(0, 160),
+    message: params.message.slice(0, 600),
+    metadata: params.metadata ?? {},
+  });
+}
+
+export interface AuthenticatedUser {
+  id: string;
+  email: string | null;
+}
+
+export async function requireAuthenticatedUser(
   req: Request,
   supabase: SupabaseClient
-): Promise<{ ok: true; userId: string } | { ok: false; response: Response }> {
+): Promise<{ ok: true; user: AuthenticatedUser } | { ok: false; response: Response }> {
   const authHeader = req.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
   const jwt = match?.[1]?.trim();
@@ -251,7 +305,7 @@ export async function requireAdminUser(
       ok: false,
       response: jsonResponse(req, 401, {
         error: "UNAUTHORIZED",
-        message: "Admin bearer token is required.",
+        message: "Please sign in with your email to continue.",
       }),
     };
   }
@@ -262,19 +316,65 @@ export async function requireAdminUser(
       ok: false,
       response: jsonResponse(req, 401, {
         error: "INVALID_TOKEN",
-        message: "Invalid or expired session token.",
+        message: "Your login session has expired. Please sign in again.",
       }),
     };
   }
 
+  return {
+    ok: true,
+    user: {
+      id: userData.user.id,
+      email: userData.user.email ?? null,
+    },
+  };
+}
+
+export type AdminRole = "founder";
+
+const PII_AUDIT_KEYS = new Set([
+  "email",
+  "visitor_email",
+  "visitor_name",
+  "contact_phone",
+  "contact_note",
+  "challenge",
+  "goal",
+  "reference_url",
+  "event_payload",
+]);
+
+export function sanitizeAuditState(state: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(state)) {
+    if (PII_AUDIT_KEYS.has(key)) {
+      out[`${key}_changed`] = value !== undefined && value !== null && value !== "";
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+export async function requireAdminUser(
+  req: Request,
+  supabase: SupabaseClient,
+  allowedRoles: AdminRole[] = ["founder"]
+): Promise<{ ok: true; userId: string; email: string | null; role: AdminRole } | { ok: false; response: Response }> {
+  const userAuth = await requireAuthenticatedUser(req, supabase);
+  if (!userAuth.ok) {
+    return userAuth;
+  }
+
   const { data: adminRow, error: adminError } = await supabase
     .from("admin_users")
-    .select("user_id")
-    .eq("user_id", userData.user.id)
+    .select("user_id, role, is_active")
+    .eq("user_id", userAuth.user.id)
     .eq("is_active", true)
+    .eq("role", "founder")
     .maybeSingle();
 
-  if (adminError || !adminRow) {
+  if (adminError || !adminRow || adminRow.role !== "founder") {
     return {
       ok: false,
       response: jsonResponse(req, 403, {
@@ -284,6 +384,17 @@ export async function requireAdminUser(
     };
   }
 
-  return { ok: true, userId: userData.user.id };
+  const role = adminRow.role as AdminRole;
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return {
+      ok: false,
+      response: jsonResponse(req, 403, {
+        error: "INSUFFICIENT_ROLE",
+        message: "Founder administrator privileges are required.",
+      }),
+    };
+  }
+
+  return { ok: true, userId: userAuth.user.id, email: userAuth.user.email ?? null, role };
 }
 

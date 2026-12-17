@@ -14,6 +14,7 @@ import {
   hashRateLimitKey,
   jsonResponse,
   normalizeSlotTime,
+  requireAuthenticatedUser,
 } from "../_shared/common.ts";
 
 interface CreateBookingRequest {
@@ -113,6 +114,39 @@ Deno.serve(async (req: Request) => {
 
     const supabase = createServiceClient();
 
+    // Check optional caller session (anonymous visitors may check out directly;
+    // signed-in visitors must use their signed-in email, and admin emails are blocked).
+    let authenticatedUserId: string | null = null;
+    const authHeader = req.headers.get("authorization") ?? "";
+    const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (bearerMatch?.[1]?.trim()) {
+      const auth = await requireAuthenticatedUser(req, supabase);
+      if (auth.ok) {
+        if (auth.user.email && auth.user.email.toLowerCase() !== visitorEmail) {
+          return jsonResponse(req, 403, {
+            error: "EMAIL_MISMATCH",
+            message: `Please sign out of ${auth.user.email} or use that email address for this booking.`,
+          });
+        }
+        authenticatedUserId = auth.user.id;
+      }
+    }
+
+    // Prevent booking checkout from touching administrator accounts
+    const { data: adminRows } = await supabase
+      .from("admin_users")
+      .select("user_id")
+      .eq("is_active", true);
+    for (const row of adminRows ?? []) {
+      const { data: adminUserRes } = await supabase.auth.admin.getUserById(row.user_id);
+      if (adminUserRes?.user?.email?.toLowerCase() === visitorEmail) {
+        return jsonResponse(req, 403, {
+          error: "ADMIN_EMAIL_FORBIDDEN",
+          message: "Use a personal email address rather than an administrator account to book a consultation.",
+        });
+      }
+    }
+
     // Verify selected topic exists as an active topic in DB
     const { data: topicRow } = await supabase
       .from("consulting_topics")
@@ -208,6 +242,27 @@ Deno.serve(async (req: Request) => {
         message: "Could not reserve this slot right now. Please try again.",
       });
     }
+
+    if (authenticatedUserId) {
+      await supabase
+        .from("consultation_bookings")
+        .update({ user_id: authenticatedUserId })
+        .eq("id", booking.id);
+    }
+
+    await supabase.from("booking_events").insert({
+      booking_id: booking.id,
+      event_type: "created",
+      actor_type: "user",
+      actor_user_id: authenticatedUserId,
+      previous_state: {},
+      new_state: {
+        booking_date: booking.booking_date,
+        slot_time: booking.slot_time,
+        status: booking.status,
+      },
+      note: "Consultation hold created.",
+    });
 
     const paymentMode = getPaymentMode();
     let provider: "demo" | "razorpay" = "demo";

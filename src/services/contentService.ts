@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabaseClient';
 import type {
   AboutContentBundle,
   ConsultingContentBundle,
+  CourseVideoItem,
   CourseWorkbookInfo,
   CoursesContentBundle,
   CurriculumLesson,
@@ -298,40 +299,157 @@ export async function fetchConsultingContent(): Promise<ConsultingContentBundle>
   };
 }
 
-export async function fetchCoursesContent(): Promise<CoursesContentBundle> {
-  const [lessonsRes, topicsRes, workbooksRes] = await Promise.all([
-    supabase
-      .from('course_lessons')
-      .select(
-        `id, slug, lesson_number, title, description, is_locked, status_label, has_workbook, thumbnail_asset:media_assets(${ASSET_SELECT})`
-      )
-      .eq('publish_status', 'published')
-      .order('lesson_number', { ascending: true }),
+export async function fetchCoursesContent(requestedSlug?: string): Promise<CoursesContentBundle> {
+  // Query published courses if 0012 multi-course table is live; gracefully fallback pre-0012.
+  let coursesList: CoursesContentBundle['courses'] = [];
+  let coursesTableAvailable = true;
+
+  const coursesRes = await supabase
+    .from('courses')
+    .select(
+      `id, slug, title, description, sort_order, is_locked, thumbnail_asset:media_assets(${ASSET_SELECT})`
+    )
+    .eq('publish_status', 'published')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true });
+
+  if (coursesRes.error) {
+    coursesTableAvailable = false;
+  } else {
+    coursesList = (coursesRes.data ?? []).map((row) => ({
+      id: Number(row.id),
+      slug: row.slug,
+      title: row.title,
+      description: row.description ?? '',
+      thumbnailAsset: mapMediaAsset(row.thumbnail_asset),
+      sortOrder: Number(row.sort_order ?? 1),
+      isLocked: Boolean(row.is_locked),
+    }));
+  }
+
+  let selectedCourse: CoursesContentBundle['selectedCourse'] = null;
+  let requestedCourseUnavailable = false;
+
+  if (coursesTableAvailable) {
+    if (requestedSlug) {
+      selectedCourse = coursesList.find((c) => c.slug === requestedSlug) ?? null;
+      if (!selectedCourse) {
+        requestedCourseUnavailable = true;
+      }
+    } else {
+      selectedCourse = coursesList[0] ?? null;
+    }
+
+    if (requestedCourseUnavailable || !selectedCourse) {
+      return {
+        courses: coursesList,
+        selectedCourse: null,
+        requestedCourseUnavailable,
+        curriculumLessons: [],
+        totalTopicsCount: 0,
+        plannedWorkbooksCount: 0,
+        publishedVideosCount: 0,
+      };
+    }
+  } else if (requestedSlug && requestedSlug !== 'build-from-base-foundations') {
+    return {
+      courses: [],
+      selectedCourse: null,
+      requestedCourseUnavailable: true,
+      curriculumLessons: [],
+      totalTopicsCount: 0,
+      plannedWorkbooksCount: 0,
+      publishedVideosCount: 0,
+    };
+  }
+
+  let lessonsQuery = supabase
+    .from('course_lessons')
+    .select(
+      `id, slug, lesson_number, title, description, is_locked, status_label, has_workbook, thumbnail_asset:media_assets(${ASSET_SELECT})`
+    )
+    .eq('publish_status', 'published')
+    .eq('is_active', true)
+    .order('lesson_number', { ascending: true });
+
+  if (coursesTableAvailable && selectedCourse) {
+    lessonsQuery = lessonsQuery.eq('course_id', selectedCourse.id);
+  }
+
+  const topicsSelect = coursesTableAvailable
+    ? `id, lesson_id, topic_number, title, is_locked, content_markdown, media_asset:media_assets(${ASSET_SELECT})`
+    : 'id, lesson_id, topic_number, title, is_locked';
+
+  const [lessonsRes, topicsRes, workbooksRes, videosRes, statsRes] = await Promise.all([
+    lessonsQuery,
     supabase
       .from('course_topics')
-      .select('id, lesson_id, topic_number, title, is_locked')
+      .select(topicsSelect)
       .order('topic_number', { ascending: true }),
     supabase
       .from('course_workbooks')
       .select('id, lesson_id, slug, title, availability_state, sort_order')
       .order('sort_order', { ascending: true }),
+    supabase
+      .from('course_videos')
+      .select(
+        'id, lesson_id, topic_id, slug, title, description, video_provider, external_video_id, duration_seconds, sort_order, is_free_open'
+      )
+      .eq('is_published', true)
+      .eq('is_free_open', true)
+      .order('sort_order', { ascending: true }),
+    coursesTableAvailable && selectedCourse
+      ? supabase.rpc('get_public_course_lesson_stats', { p_course_id: selectedCourse.id })
+      : Promise.resolve({ data: null, error: { message: 'pre-0012' } }),
   ]);
 
-  const errors = [lessonsRes.error, topicsRes.error, workbooksRes.error].filter(Boolean);
+  const errors = [lessonsRes.error, topicsRes.error, workbooksRes.error, videosRes.error].filter(
+    Boolean
+  );
   if (errors.length > 0) {
     throw new Error(errors[0]?.message || 'Failed to load course curriculum.');
   }
 
+  const statsMap = new Map<number, number>();
+  if (!statsRes.error && Array.isArray(statsRes.data)) {
+    for (const s of statsRes.data as Array<{ lesson_id: number; total_published_topics: number }>) {
+      statsMap.set(Number(s.lesson_id), Number(s.total_published_topics ?? 0));
+    }
+  }
+
+  const courseLocked = Boolean(selectedCourse?.isLocked);
+
   const topicsByLesson = new Map<number, CurriculumTopic[]>();
-  for (const t of topicsRes.data ?? []) {
-    const list = topicsByLesson.get(t.lesson_id) ?? [];
+  for (const rawTopic of (topicsRes.data ?? []) as unknown as Array<Record<string, unknown>>) {
+    const lessonId = Number(rawTopic.lesson_id);
+    const isTopicLocked = Boolean(rawTopic.is_locked);
+    if (courseLocked || isTopicLocked) {
+      // Never expose locked topics on public UI even on pre-0012 RLS
+      const prevCount = statsMap.get(lessonId);
+      if (prevCount === undefined) {
+        const list = topicsByLesson.get(lessonId) ?? [];
+        list.push({
+          id: Number(rawTopic.id),
+          topicNumber: Number(rawTopic.topic_number),
+          title: String(rawTopic.title ?? ''),
+          isLocked: true,
+        });
+        topicsByLesson.set(lessonId, list);
+      }
+      continue;
+    }
+
+    const list = topicsByLesson.get(lessonId) ?? [];
     list.push({
-      id: t.id,
-      topicNumber: t.topic_number,
-      title: t.title,
-      isLocked: Boolean(t.is_locked),
+      id: Number(rawTopic.id),
+      topicNumber: Number(rawTopic.topic_number),
+      title: String(rawTopic.title ?? ''),
+      isLocked: false,
+      contentMarkdown: typeof rawTopic.content_markdown === 'string' ? rawTopic.content_markdown : undefined,
+      mediaAsset: mapMediaAsset(rawTopic.media_asset as RawMediaAsset | RawMediaAsset[] | null | undefined),
     });
-    topicsByLesson.set(t.lesson_id, list);
+    topicsByLesson.set(lessonId, list);
   }
 
   const workbookByLesson = new Map<number, CourseWorkbookInfo>();
@@ -344,28 +462,74 @@ export async function fetchCoursesContent(): Promise<CoursesContentBundle> {
     });
   }
 
-  const curriculumLessons: CurriculumLesson[] = (lessonsRes.data ?? []).map((lesson) => ({
-    id: lesson.id,
-    slug: lesson.slug ?? null,
-    lessonNumber: lesson.lesson_number,
-    title: lesson.title,
-    description: lesson.description,
-    isLocked: Boolean(lesson.is_locked),
-    statusLabel: lesson.status_label,
-    hasWorkbook: Boolean(lesson.has_workbook),
-    thumbnailAsset: mapMediaAsset(lesson.thumbnail_asset),
-    workbook: workbookByLesson.get(lesson.id) ?? null,
-    topics: topicsByLesson.get(lesson.id) ?? [],
-  }));
+  const videosByLesson = new Map<number, CourseVideoItem[]>();
+  const publishedVideosList = videosRes.data ?? [];
+  for (const v of publishedVideosList) {
+    const list = videosByLesson.get(v.lesson_id) ?? [];
+    list.push({
+      id: v.id,
+      lessonId: v.lesson_id,
+      topicId: v.topic_id ?? null,
+      slug: v.slug,
+      title: v.title,
+      description: v.description,
+      videoProvider: v.video_provider as CourseVideoItem['videoProvider'],
+      externalVideoId: v.external_video_id,
+      durationSeconds: v.duration_seconds ?? 0,
+      sortOrder: v.sort_order,
+      isFreeOpen: Boolean(v.is_free_open),
+    });
+    videosByLesson.set(v.lesson_id, list);
+  }
 
-  const totalTopicsCount = curriculumLessons.reduce((sum, item) => sum + item.topics.length, 0);
+  const curriculumLessons: CurriculumLesson[] = (lessonsRes.data ?? []).map((lesson) => {
+    const lessonLocked = courseLocked || Boolean(lesson.is_locked);
+    const rawTopics = topicsByLesson.get(lesson.id) ?? [];
+    const unlockedTopics = lessonLocked ? [] : rawTopics.filter((t) => !t.isLocked);
+    const topicCount = statsMap.get(lesson.id) ?? rawTopics.length;
+
+    return {
+      id: lesson.id,
+      courseId: selectedCourse?.id ?? 1,
+      slug: lesson.slug ?? null,
+      lessonNumber: lesson.lesson_number,
+      title: lesson.title,
+      description: lesson.description,
+      isLocked: lessonLocked,
+      statusLabel: lessonLocked ? lesson.status_label || 'Locked' : lesson.status_label || 'Open',
+      hasWorkbook: Boolean(lesson.has_workbook),
+      topicCount,
+      thumbnailAsset: mapMediaAsset(lesson.thumbnail_asset),
+      workbook: lessonLocked ? null : (workbookByLesson.get(lesson.id) ?? null),
+      topics: unlockedTopics,
+      videos: lessonLocked ? [] : (videosByLesson.get(lesson.id) ?? []),
+    };
+  });
+
+  const totalTopicsCount = curriculumLessons.reduce((sum, item) => sum + item.topicCount, 0);
   const plannedWorkbooksCount = curriculumLessons.filter((item) => item.hasWorkbook).length;
 
   return {
+    courses: coursesList,
+    selectedCourse,
+    requestedCourseUnavailable: false,
     curriculumLessons,
     totalTopicsCount,
     plannedWorkbooksCount,
+    publishedVideosCount: curriculumLessons.reduce((sum, item) => sum + item.videos.length, 0),
   };
+}
+
+export async function fetchPublicLessonDetail(lessonId: number): Promise<string> {
+  const { data, error } = await supabase.rpc('get_public_course_lesson_detail', {
+    p_lesson_id: lessonId,
+  });
+
+  if (error || !Array.isArray(data) || data.length === 0) {
+    return '';
+  }
+  const row = data[0] as { content_markdown?: string };
+  return typeof row.content_markdown === 'string' ? row.content_markdown : '';
 }
 
 export async function fetchAboutContent(): Promise<AboutContentBundle> {

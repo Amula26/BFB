@@ -34,7 +34,7 @@
 }
 
 .control::placeholder {
-  color: #7c7c84;
+  color: #8e8e98;
 }
 
 .control[aria-invalid='true'] {

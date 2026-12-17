@@ -1,13 +1,13 @@
 .socials {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   flex: 0 0 auto;
 }
 
 .link {
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: var(--radius-md);
@@ -23,8 +23,8 @@
 }
 
 .link svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
 .youtube {
@@ -32,9 +32,18 @@
 }
 
 @media (min-width: 380px) {
+  .socials {
+    gap: var(--space-2);
+  }
+
   .link {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .link svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
